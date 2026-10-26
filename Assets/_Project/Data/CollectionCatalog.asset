@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 09cecd6c9b905984ba7dc424e8223e96, type: 3}
+  m_Name: CollectionCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::IllusionGame.Core.CollectionCatalog
+  stages:
+  - stageId: stage_01_ebbinghaus
+    displayName: Stage 01 - Ebbinghaus
+    thumbnail: {fileID: 3832304900940996427, guid: cbb5b609a645b164ba4bb17d9d2c8b79, type: 2}
+  - stageId: stage_02_jastrow
+    displayName: Stage 02 - Jastrow
+    thumbnail: {fileID: -7599323804438876998, guid: 69a72573e63bc984c9229ef95867a3ec, type: 2}
+  - stageId: stage_03_muller_lyer
+    displayName: Stage 03 - Muller-Lyer
+    thumbnail: {fileID: -5471615317231610542, guid: 2af7ba8bc180433488ca37d0a55e37b5, type: 2}
