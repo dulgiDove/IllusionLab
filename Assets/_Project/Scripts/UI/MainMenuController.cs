@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using IllusionGame.Networking;
 
 namespace IllusionGame.UI
 {
@@ -7,35 +8,55 @@ namespace IllusionGame.UI
     {
         [SerializeField] private PanelStackController panelStack;
         [SerializeField] private GameObject gameStartPanel;
+        [SerializeField] private GameObject joinRoomPanel;
         [SerializeField] private GameObject collectionPanel;
         [SerializeField] private GameObject settingsPanel;
         [SerializeField] private GameObject exitPanel;
         [SerializeField] private TMP_Text placeholderMessage;
+        [SerializeField] private TMP_InputField roomCodeInput;
+        [SerializeField] private NetworkSessionManager networkSession;
 
         public void OpenGameStart() => panelStack.Open(gameStartPanel);
         public void OpenCollection() => panelStack.Open(collectionPanel);
         public void OpenSettings() => panelStack.Open(settingsPanel);
         public void OpenExitConfirmation() => panelStack.Open(exitPanel);
         public void CloseGameStart() => panelStack.Close(gameStartPanel);
+        public void CloseJoinRoom() => panelStack.Close(joinRoomPanel);
         public void CloseCollection() => panelStack.Close(collectionPanel);
         public void CloseSettings() => panelStack.Close(settingsPanel);
         public void CloseExitConfirmation() => panelStack.Close(exitPanel);
 
-        public void ShowCreateRoomPlaceholder()
+        private void Start()
         {
-            ShowPlaceholder("Create Room networking will be added in Milestone 2.");
+            if (networkSession != null) networkSession.StatusChanged += ShowPlaceholder;
         }
+
+        private void OnDestroy()
+        {
+            if (networkSession != null) networkSession.StatusChanged -= ShowPlaceholder;
+        }
+
+        public void ShowCreateRoomPlaceholder() => networkSession.CreateRoom("Player");
 
         public void ShowJoinRoomPlaceholder()
         {
-            ShowPlaceholder("Join Room networking will be added in Milestone 2.");
+            ShowPlaceholder(string.Empty);
+            if (roomCodeInput != null) roomCodeInput.text = string.Empty;
+            panelStack.Open(joinRoomPanel);
+            roomCodeInput?.ActivateInputField();
+        }
+
+        public void SubmitJoinRoom()
+        {
+            var normalizedCode = NetworkSessionManager.NormalizeRoomCode(roomCodeInput == null ? string.Empty : roomCodeInput.text);
+            if (roomCodeInput != null) roomCodeInput.text = normalizedCode;
+            networkSession.JoinRoom(normalizedCode, "Player");
         }
 
         public void ConfirmExit()
         {
 #if UNITY_EDITOR
-            Debug.Log("Exit confirmed. Application.Quit is suppressed while running in the Unity Editor.");
-            CloseExitConfirmation();
+            UnityEditor.EditorApplication.isPlaying = false;
 #else
             Application.Quit();
 #endif

@@ -23,6 +23,14 @@ namespace IllusionGame.Player
 
         private void Update()
         {
+            if (GameplayInputBlocker.IsBlocked)
+            {
+                currentTarget = null;
+                interactionHeld = false;
+                if (promptLabel != null) promptLabel.gameObject.SetActive(false);
+                return;
+            }
+
             currentTarget = FindTarget();
             if (promptLabel != null)
             {

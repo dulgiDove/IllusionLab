@@ -8,7 +8,7 @@ namespace IllusionGame.Player
     {
         [SerializeField] private Transform cameraPivot;
         [SerializeField] private float walkSpeed = 5f;
-        [SerializeField] private float lookSensitivity = 0.12f;
+        [SerializeField] private float lookSensitivity = 0.04f;
         [SerializeField] private float gravity = -20f;
 
         private CharacterController characterController;
@@ -28,18 +28,18 @@ namespace IllusionGame.Player
 
         private void OnEnable()
         {
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
+            GameplayInputBlocker.SetGameplayActive(this, true);
         }
 
         private void OnDisable()
         {
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
+            GameplayInputBlocker.SetGameplayActive(this, false);
         }
 
         private void Update()
         {
+            if (GameplayInputBlocker.IsBlocked) return;
+
             var moveInput = moveAction.ReadValue<Vector2>();
             var planar = transform.right * moveInput.x + transform.forward * moveInput.y;
             if (characterController.isGrounded && verticalVelocity < 0f)

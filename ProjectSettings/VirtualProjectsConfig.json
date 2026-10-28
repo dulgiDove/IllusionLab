@@ -1,4 +1,4 @@
 {
-  "PlayerTags": [],
+  "PlayerTags": ["Host", "Client"],
   "version": "6000.3.23f1"
 }

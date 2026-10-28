@@ -1156,6 +1156,7 @@ Milestone 완료 후 결과를 사용자에게 보고한다.
 - 2~4 Player 연결
 - Player Character Network 동기화
 - Owner/Local Movement
+- Player Position 및 Y축 Rotation 동기화
 - Player Name
 - Lobby Player List
 - Players X/4
@@ -1166,15 +1167,31 @@ Milestone 완료 후 결과를 사용자에게 보고한다.
 - Host Disconnect 기본 처리
 - Session Player 데이터 구조 기초
 
+### Player Character
+
+- Project에 추가된 YBot.fbx를 Player Character Visual로 사용한다.
+- YBot은 Network Player Prefab의 Visual 자식으로 배치한다.
+- Network/Movement 로직이 YBot 모델 자체에 의존하지 않도록 구성한다.
+- 향후 Character Model을 쉽게 교체할 수 있는 구조로 만든다.
+- Milestone 2에서는 Walk/Run Animation 구현은 필요하지 않다.
+- 향후 Animator 및 NetworkAnimator를 이용한 Animation 동기화를 추가할 수 있도록 확장 가능한 구조로 구현한다.
+- Local Player의 First Person Camera에서 자신의 Character Mesh가 시야를 방해하지 않도록 처리한다.
+
 ### 완료 조건
 
 Host가 방을 만들고 다른 Client가 Room Code로 참가할 수 있어야 한다.
 
-각 Client는 서로의 움직임과 이름을 볼 수 있어야 한다.
+각 Client는 서로의 YBot Character, 위치, Y축 회전, 이름을 볼 수 있어야 한다.
+
+Mirror를 통해 이름을 변경하면 다른 Client와 Lobby Player List에도 반영되어야 한다.
 
 Host만 게임 시작 버튼을 사용할 수 있어야 한다.
 
+게임 시작 후 신규 Join이 차단되어야 한다.
+
 Milestone 완료 후 Multiplayer 테스트 결과를 보고한다.
+
+Milestone 3은 시작하지 않는다.
 
 ---
 
