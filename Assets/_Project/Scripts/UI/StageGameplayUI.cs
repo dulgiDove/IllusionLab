@@ -20,9 +20,11 @@ namespace IllusionGame.UI
         private Button[] answerButtons;
         private TMP_Text[] answerLabels;
         private Button[] paletteButtons;
-        private GameObject choiceRoot, paletteRoot, angleRoot;
+        private GameObject choiceRoot, paletteRoot, angleRoot, sizeRoot;
         private CafeWallExperiment cafeExperiment;
+        private IDiscreteAdjustmentExperiment discreteExperiment;
         private float localAngle = 3.5f;
+        private int localSize;
         private int collectionUpdatedSequence = -1;
         private int displayedQuestionSequence = -1;
         private StageState previousStageState = StageState.Entering;
@@ -64,6 +66,7 @@ namespace IllusionGame.UI
             if (state == StageState.Question && (previousStageState != StageState.Question || displayedQuestionSequence != questions.ActiveMapSequence.Value))
             {
                 displayedQuestionSequence = questions.ActiveMapSequence.Value;
+                discreteExperiment = null;
                 SetExpanded(false);
             }
             previousStageState = state;
@@ -82,6 +85,11 @@ namespace IllusionGame.UI
             var local = snapshots.FirstOrDefault(x => x.ClientId == NetworkManager.Singleton.LocalClientId);
             if (data.interactionType == StageInteractionType.AngleAdjustment && cafeExperiment == null)
                 cafeExperiment = module.GetComponentInChildren<CafeWallExperiment>(true);
+            if (data.interactionType == StageInteractionType.SizeAdjustment && discreteExperiment == null)
+            {
+                discreteExperiment = module.GetComponentsInChildren<MonoBehaviour>(true).OfType<IDiscreteAdjustmentExperiment>().FirstOrDefault();
+                localSize = discreteExperiment != null ? discreteExperiment.LocalValue : Mathf.RoundToInt(data.minimumNumericAnswer);
+            }
             var now = NetworkManager.Singleton.ServerTime.Time;
             UpdateRanking(snapshots);
             UpdateQuestion(state, data, local, questions.QuestionDeadlineServerTime.Value - now);
@@ -118,12 +126,15 @@ private void UpdateQuestion(StageState state, StageQuestionData data, StagePlaye
             choiceRoot.SetActive(data.interactionType == StageInteractionType.Choice);
             paletteRoot.SetActive(data.interactionType == StageInteractionType.Palette);
             angleRoot.SetActive(data.interactionType == StageInteractionType.AngleAdjustment && adjustmentPhase);
+            sizeRoot.SetActive(data.interactionType == StageInteractionType.SizeAdjustment);
             status.text = local.Submitted
                 ? SubmittedLabel(data, local)
                 : isCafeWall && !adjustmentPhase
                     ? "관찰 단계 · 조절과 제출은 15초 후 활성화됩니다."
                     : data.interactionType == StageInteractionType.AngleAdjustment
                         ? "A / ← and D / → adjust · E submits"
+                        : data.interactionType == StageInteractionType.SizeAdjustment
+                            ? "A / ← decreases · D / → increases · E submits"
                         : "Choose once — selection submits immediately";
             var choiceCount = Mathf.Clamp(data.choiceCount, 2, answerButtons.Length);
             var choiceLabels = new[] { data.firstLabel, data.equalLabel, data.secondLabel };
@@ -159,6 +170,13 @@ private void UpdateQuestion(StageState state, StageQuestionData data, StagePlaye
                 if (Keyboard.current.eKey.wasPressedThisFrame) questions.SubmitAngle(localAngle);
             }
 
+            if (expanded && !local.Submitted && data.interactionType == StageInteractionType.SizeAdjustment && Keyboard.current != null)
+            {
+                if (Keyboard.current.aKey.wasPressedThisFrame || Keyboard.current.leftArrowKey.wasPressedThisFrame) AdjustLocalSize(-1);
+                if (Keyboard.current.dKey.wasPressedThisFrame || Keyboard.current.rightArrowKey.wasPressedThisFrame) AdjustLocalSize(1);
+                if (Keyboard.current.eKey.wasPressedThisFrame) questions.SubmitSize(localSize);
+            }
+
             if (local.Submitted && expanded) SetExpanded(false);
             if (!local.Submitted && Keyboard.current != null && Keyboard.current.qKey.wasPressedThisFrame) TryToggleQuestionPanel();
             questionPanel.SetActive(expanded);
@@ -173,11 +191,17 @@ private void UpdateQuestion(StageState state, StageQuestionData data, StagePlaye
             if (!visible) return;
             var correct = data.interactionType == StageInteractionType.AngleAdjustment
                 ? "True horizontal: 0.00°"
+                : data.interactionType == StageInteractionType.SizeAdjustment
+                    ? data.stageId == "poggendorff"
+                        ? "The occluder is removed; the extended true diagonal is compared with your preserved submitted segment."
+                        : data.stageId == "vertical-horizontal"
+                        ? "The reference line has rotated beside your submitted line for a true-length comparison."
+                        : "The two center circles are shown at their true sizes."
                 : data.interactionType == StageInteractionType.Palette
                     ? data.PaletteLabel(questions.CorrectAnswer.Value)
                     : data.scored ? data.LabelFor((AnswerType)questions.CorrectAnswer.Value) : "Perception comparison (unscored)";
             var mine = local.Submitted ? SubmittedLabel(data, local) : "No answer";
-            var isCorrect = local.Submitted && (data.interactionType == StageInteractionType.AngleAdjustment ? Mathf.Abs(local.NumericAnswer - data.correctNumericAnswer) <= data.numericCorrectTolerance : local.Answer == questions.CorrectAnswer.Value);
+            var isCorrect = IsCorrect(data, local);
             var outcome = !data.scored ? "PERCEPTION · UNSCORED" : isCorrect ? "CORRECT" : "INCORRECT / NO ANSWER";
             var peerResults = string.Join("\n", Enumerable.Range(0, questions.Players.Count).Select(i => questions.Players[i]).OrderBy(x => x.SessionOrder)
                 .Select(x => $"{x.Name}: {(x.Submitted ? SubmittedLabel(data, x) : "No answer")}"));
@@ -199,7 +223,7 @@ private void UpdateQuestion(StageState state, StageQuestionData data, StagePlaye
             var record = collection.GetOrCreate(data.stageId);
             record.played = true;
             record.unscored = !data.scored;
-            var correct = local.Submitted && (data.interactionType == StageInteractionType.AngleAdjustment ? Mathf.Abs(local.NumericAnswer - data.correctNumericAnswer) <= data.numericCorrectTolerance : local.Answer == questions.CorrectAnswer.Value);
+            var correct = IsCorrect(data, local);
             record.correct = record.correct || (data.scored && correct);
             LocalSaveService.SaveCollection(collection);
             Debug.Log($"[M4] Collection updated stage={data.stageId} played=true correct={record.correct}.");
@@ -231,7 +255,31 @@ private void UpdateQuestion(StageState state, StageQuestionData data, StagePlaye
         {
             if (data.interactionType == StageInteractionType.Palette) return data.PaletteLabel(snapshot.Answer);
             if (data.interactionType == StageInteractionType.AngleAdjustment) return $"{snapshot.NumericAnswer:+0.00;-0.00;0.00}° (error {Mathf.Abs(snapshot.NumericAnswer - data.correctNumericAnswer):0.00}°)";
+            if (data.interactionType == StageInteractionType.SizeAdjustment)
+                return data.stageId == "poggendorff"
+                    ? "Submitted position"
+                    : data.stageId == "vertical-horizontal"
+                    ? $"Length {Mathf.RoundToInt(snapshot.NumericAnswer)}"
+                    : $"Size {Mathf.RoundToInt(snapshot.NumericAnswer)}";
             return data.LabelFor((AnswerType)snapshot.Answer);
+        }
+
+        private bool IsCorrect(StageQuestionData data, StagePlayerSnapshot snapshot)
+        {
+            if (!snapshot.Submitted) return false;
+            if (data.interactionType == StageInteractionType.AngleAdjustment)
+                return Mathf.Abs(snapshot.NumericAnswer - data.correctNumericAnswer) <= data.numericCorrectTolerance;
+            if (data.interactionType == StageInteractionType.SizeAdjustment)
+                return StageQuestionNetworkState.IsExactSizeMatch(Mathf.RoundToInt(snapshot.NumericAnswer), questions.CorrectAnswer.Value);
+            return snapshot.Answer == questions.CorrectAnswer.Value;
+        }
+
+        private void AdjustLocalSize(int delta)
+        {
+            var minimum = discreteExperiment?.MinimumValue ?? 0;
+            var maximum = discreteExperiment?.MaximumValue ?? 0;
+            localSize = Mathf.Clamp(localSize + delta, minimum, maximum);
+            discreteExperiment?.SetLocalValue(localSize);
         }
 
         private void HideAllAndReleaseBlocker()
@@ -287,6 +335,14 @@ private void UpdateQuestion(StageState state, StageQuestionData data, StagePlaye
             left.onClick.AddListener(() => { localAngle = Mathf.Max(-8f, localAngle - .25f); cafeExperiment?.SetLocalAngle(localAngle); });
             right.onClick.AddListener(() => { localAngle = Mathf.Min(8f, localAngle + .25f); cafeExperiment?.SetLocalAngle(localAngle); });
             submit.onClick.AddListener(() => questions.SubmitAngle(localAngle));
+
+            sizeRoot = Ui("Size Adjustment", questionPanel.transform); SetRect(sizeRoot, new Vector2(.03f,.08f), new Vector2(.97f,.36f));
+            var decrease = MakeButton(sizeRoot.transform, new Vector2(0f,0f), new Vector2(.28f,1f), "SMALLER");
+            var submitSize = MakeButton(sizeRoot.transform, new Vector2(.36f,0f), new Vector2(.64f,1f), "SUBMIT [E]");
+            var increase = MakeButton(sizeRoot.transform, new Vector2(.72f,0f), new Vector2(1f,1f), "LARGER");
+            decrease.onClick.AddListener(() => AdjustLocalSize(-1));
+            increase.onClick.AddListener(() => AdjustLocalSize(1));
+            submitSize.onClick.AddListener(() => questions.SubmitSize(localSize));
 
             revealPanel = Ui("Reveal Panel", canvasRoot.transform, typeof(Image)); SetRect(revealPanel, new Vector2(.12f, .03f), new Vector2(.78f, .35f)); revealPanel.GetComponent<Image>().color = new Color(.035f, .05f, .08f, .94f);
             reveal = Label("Reveal", revealPanel.transform, new Vector2(.04f, .06f), new Vector2(.96f, .94f), 21); reveal.alignment = TextAlignmentOptions.TopLeft;

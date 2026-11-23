@@ -99,7 +99,7 @@ Do NOT detach the final End Portal from Stepping Feet until the final randomizat
 
 ---
 
-# 6. FINAL TARGET: 9 STAGES
+# 6. FINAL TARGET: 8 STAGES
 
 1. Grey Strawberries
 2. Cafe Wall
@@ -107,9 +107,8 @@ Do NOT detach the final End Portal from Stepping Feet until the final randomizat
 4. Ebbinghaus
 5. Vertical–Horizontal
 6. Shepard Tables
-7. Schröder Staircase
-8. Hering Illusion
-9. Poggendorff Illusion
+7. Hering Illusion
+8. Poggendorff Illusion
 
 ---
 
@@ -141,7 +140,6 @@ Duplicate the CURRENT manually edited `GreyStrawberries` prefab.
 
 Use that spatial structure for:
 - Shepard Tables
-- Schröder Staircase
 
 Rules:
 - original GreyStrawberries prefab stays untouched
@@ -320,30 +318,7 @@ The overlap animation is the main reveal.
 
 ---
 
-## 9.4 Schröder Staircase
-
-Base:
-- Grey Strawberries-type spatial map
-
-This is a bistable/ambiguous perception stage.
-
-Interaction:
-- player chooses which orientation/direction the staircase appears to have
-
-Use two clear perception choices.
-
-Do NOT force one valid bistable interpretation to be “wrong” merely to create a score.
-
-Preferred Reveal:
-- show player choices
-- demonstrate the alternate interpretation
-- optionally use visual cues/highlights/transitions to help the perception flip
-
-This stage is primarily about comparing perception between players.
-
----
-
-## 9.5 Hering Illusion
+## 9.4 Hering Illusion
 
 Base:
 - Cafe Wall-type spatial map
@@ -368,7 +343,7 @@ Use a frontal, centered viewing setup.
 
 ---
 
-## 9.6 Poggendorff Illusion
+## 9.5 Poggendorff Illusion
 
 Base:
 - Cafe Wall-type spatial map
@@ -451,7 +426,7 @@ Do NOT randomize during this step.
 
 # 12. FINAL RANDOMIZATION MILESTONE
 
-Start this only after all 9 stages work correctly in fixed development order.
+Start this only after all 8 stages work correctly in fixed development order.
 
 ## Step 1 — Separate final-only behavior
 Detach final-only End Portal/result-transition behavior from Stepping Feet.
@@ -466,7 +441,7 @@ Conceptually:
 `Any Final Stage → Final Exit Module → End Portal → Results`
 
 ## Step 3 — Host-authoritative shuffle
-Host generates one shuffled order containing all 9 stages exactly once.
+Host generates one shuffled order containing all 8 stages exactly once.
 
 Example:
 
@@ -477,7 +452,6 @@ Example:
 → `Cafe Wall`
 → `Shepard Tables`
 → `Ebbinghaus`
-→ `Schröder Staircase`
 → `Vertical–Horizontal`
 → `Final Exit`
 
@@ -490,10 +464,10 @@ Reconnect/late-join recovery must reuse the existing authoritative order rather 
 
 ## Step 5 — Validation
 Verify:
-- all 9 stages appear exactly once
+- all 8 stages appear exactly once
 - no duplicates
 - no missing stage
-- final exit appears after stage 9
+- final exit appears after stage 8
 - reconnect returns to the same stage order
 - no client creates its own order
 

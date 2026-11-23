@@ -54,11 +54,22 @@ namespace IllusionGame.Map
     public sealed class StageQuestionNetworkState : NetworkBehaviour
     {
         public const double RevealDurationSeconds = 10d;
+        public const int EbbinghausRightCenterMinimum = 40;
+        public const int EbbinghausRightCenterMaximum = 60;
+        public const int EbbinghausRightSurroundingMinimum = 20;
+        public const int EbbinghausRightSurroundingMaximum = 30;
+        public const int EbbinghausLeftSurroundingMinimum = 70;
+        public const int EbbinghausLeftSurroundingMaximum = 80;
+        public const int VerticalHorizontalTargetLength = 50;
+        public const int PoggendorffCorrectSnap = 0;
         public readonly NetworkVariable<double> QuestionDeadlineServerTime = new(0d);
         public readonly NetworkVariable<double> RevealDeadlineServerTime = new(0d);
         public readonly NetworkVariable<int> ActiveMapSequence = new(-1);
         public readonly NetworkVariable<int> CorrectAnswer = new(-1);
         public readonly NetworkVariable<StageInteractionType> InteractionType = new(StageInteractionType.Choice);
+        public readonly NetworkVariable<int> EbbinghausRightCenterSize = new(0);
+        public readonly NetworkVariable<int> EbbinghausRightSurroundingSize = new(0);
+        public readonly NetworkVariable<int> EbbinghausLeftSurroundingSize = new(0);
         public NetworkList<StagePlayerSnapshot> Players { get; private set; }
         public NetworkList<SessionStageResultSnapshot> StageResults { get; private set; }
 
@@ -101,7 +112,21 @@ namespace IllusionGame.Map
             var data = FindStageData(mapId);
             if (data == null) { Debug.LogError($"[M4] Missing question data for {mapId}."); return; }
             ActiveMapSequence.Value = mapSequence;
-            CorrectAnswer.Value = data.interactionType == StageInteractionType.Palette
+            if (mapId == MapId.Ebbinghaus)
+            {
+                EbbinghausRightCenterSize.Value = UnityEngine.Random.Range(EbbinghausRightCenterMinimum, EbbinghausRightCenterMaximum + 1);
+                EbbinghausRightSurroundingSize.Value = UnityEngine.Random.Range(EbbinghausRightSurroundingMinimum, EbbinghausRightSurroundingMaximum + 1);
+                EbbinghausLeftSurroundingSize.Value = UnityEngine.Random.Range(EbbinghausLeftSurroundingMinimum, EbbinghausLeftSurroundingMaximum + 1);
+            }
+            else
+            {
+                EbbinghausRightCenterSize.Value = 0;
+                EbbinghausRightSurroundingSize.Value = 0;
+                EbbinghausLeftSurroundingSize.Value = 0;
+            }
+            CorrectAnswer.Value = data.interactionType == StageInteractionType.SizeAdjustment
+                ? GetAuthoritativeSizeTarget(mapId)
+                : data.interactionType == StageInteractionType.Palette
                 ? data.correctPaletteIndex
                 : (int)data.correctAnswer;
             InteractionType.Value = data.interactionType;
@@ -132,6 +157,18 @@ namespace IllusionGame.Map
             if (IsClient) SubmitAnswerRpc(-1, angle, StageInteractionType.AngleAdjustment);
         }
 
+        public void SubmitSize(int size)
+        {
+            if (IsClient) SubmitAnswerRpc(-1, size, StageInteractionType.SizeAdjustment);
+        }
+
+        public static bool IsExactSizeMatch(int submittedSize, int targetSize) => submittedSize == targetSize;
+
+        public int GetAuthoritativeSizeTarget(MapId mapId) => mapId == MapId.Ebbinghaus
+            ? EbbinghausRightCenterSize.Value
+            : mapId == MapId.VerticalHorizontal ? VerticalHorizontalTargetLength
+            : mapId == MapId.Poggendorff ? PoggendorffCorrectSnap : 0;
+
 [Rpc(SendTo.Server)]
         private void SubmitAnswerRpc(int answer, float numericAnswer, StageInteractionType submittedType, RpcParams rpcParams = default)
         {
@@ -146,7 +183,9 @@ namespace IllusionGame.Map
             var payloadValid = data != null && submittedType == data.interactionType &&
                 (submittedType == StageInteractionType.Choice && answer >= 0 && answer < Mathf.Clamp(data.choiceCount, 2, 3) ||
                  submittedType == StageInteractionType.Palette && data.paletteColors != null && answer >= 0 && answer < data.paletteColors.Length ||
-                 submittedType == StageInteractionType.AngleAdjustment && float.IsFinite(numericAnswer) && numericAnswer >= data.minimumNumericAnswer && numericAnswer <= data.maximumNumericAnswer);
+                 submittedType == StageInteractionType.AngleAdjustment && float.IsFinite(numericAnswer) && numericAnswer >= data.minimumNumericAnswer && numericAnswer <= data.maximumNumericAnswer ||
+                 submittedType == StageInteractionType.SizeAdjustment && float.IsFinite(numericAnswer) && numericAnswer == Mathf.Round(numericAnswer) &&
+                    numericAnswer >= data.minimumNumericAnswer && numericAnswer <= data.maximumNumericAnswer);
             if (mapState == null || mapState.Phase.Value != GamePhase.Playing || mapState.CurrentStageState.Value != StageState.Question || questionResolved ||
                 now >= QuestionDeadlineServerTime.Value || cafeObservationLocked || !payloadValid ||
                 session == null || session.submittedMapSequence != ActiveMapSequence.Value || session.hasSubmittedAnswer)
@@ -188,7 +227,9 @@ namespace IllusionGame.Map
                 var submitted = session.submittedMapSequence == ActiveMapSequence.Value && session.hasSubmittedAnswer;
                 var correct = submitted && (stageData.interactionType == StageInteractionType.AngleAdjustment
                     ? Mathf.Abs(session.currentNumericAnswer - stageData.correctNumericAnswer) <= stageData.numericCorrectTolerance
-                    : session.currentAnswer == CorrectAnswer.Value);
+                    : stageData.interactionType == StageInteractionType.SizeAdjustment
+                        ? IsExactSizeMatch(Mathf.RoundToInt(session.currentNumericAnswer), GetAuthoritativeSizeTarget((MapId)mapState.CurrentMapId.Value))
+                        : session.currentAnswer == CorrectAnswer.Value);
                 session.stageScoreGain = stageData.scored && correct ? 100 : 0;
                 session.score += session.stageScoreGain;
                 var result = session.stageResults.FirstOrDefault(x => x.mapSequence == ActiveMapSequence.Value);

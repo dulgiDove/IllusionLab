@@ -8,7 +8,14 @@ namespace IllusionGame.Map
         MullerLyerStub = 3,
         GreyStrawberries = 10,
         CafeWall = 11,
-        SteppingFeet = 12
+        SteppingFeet = 12,
+        Ebbinghaus = 13,
+        VerticalHorizontal = 14,
+        Hering = 15,
+        Poggendorff = 16,
+        ShepardTables = 17,
+        // Deprecated/reserved: former Schroder Staircase stage. Keep value 18 unused for serialization safety.
+        DeprecatedSchroderStaircase = 18
     }
 
     public enum NetworkDoorState : byte
@@ -43,7 +50,8 @@ namespace IllusionGame.Map
     {
         Choice = 0,
         Palette = 1,
-        AngleAdjustment = 2
+        AngleAdjustment = 2,
+        SizeAdjustment = 3
     }
 
     public enum StageResultType : byte

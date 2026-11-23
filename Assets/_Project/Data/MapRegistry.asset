@@ -17,5 +17,15 @@ MonoBehaviour:
     prefab: {fileID: 4591950873122421991, guid: 70fa446272af4fa458a6bddb74f4435b, type: 3}
   - mapId: 11
     prefab: {fileID: 585054765549468254, guid: b9cac084bbc100049bfc739d6ecb380e, type: 3}
+  - mapId: 13
+    prefab: {fileID: 585054765549468254, guid: 7f68f6aad36e61b4ca1e39ff446f6818, type: 3}
+  - mapId: 14
+    prefab: {fileID: 585054765549468254, guid: 5da1f1dda2b5c4c4c942bc056bba6091, type: 3}
+  - mapId: 15
+    prefab: {fileID: 585054765549468254, guid: 46241281b3d219941b2a5cb4ea29bed0, type: 3}
+  - mapId: 16
+    prefab: {fileID: 585054765549468254, guid: 32896db6213c1664d9349473ddf6aed6, type: 3}
+  - mapId: 17
+    prefab: {fileID: 4591950873122421991, guid: d53b932256423db42b49c628e1ad24a0, type: 3}
   - mapId: 12
     prefab: {fileID: 2765043654149920311, guid: f5d909c0f63b3f34da791f7f853d49d3, type: 3}

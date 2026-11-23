@@ -190,11 +190,11 @@ Do NOT implement random stage order yet.
 
 ## 9. RANDOMIZATION IS FINAL-MILESTONE WORK ONLY
 
-Only after all 9 stages are implemented and validated:
+Only after all 8 stages are implemented and validated:
 1. Separate final-only End Portal / end-of-game behavior from Stepping Feet.
 2. Make Stepping Feet a normal stage.
 3. Create/reuse a separate Final Exit module.
-4. Host chooses one shuffled 9-stage order.
+4. Host chooses one shuffled 8-stage order.
 5. Synchronize that Host-authoritative order to all Clients.
 6. Attach the Final Exit module after whichever stage is last.
 
@@ -218,7 +218,6 @@ These stages benefit from controlled frontal viewing distance and centered obser
 ### Grey Strawberries-type spatial base
 Duplicate the CURRENT manually edited `GreyStrawberries` prefab for:
 - Shepard Tables
-- Schröder Staircase
 
 When duplicating:
 - duplicate the current prefab directly
@@ -230,7 +229,7 @@ When duplicating:
 
 ---
 
-## 11. PLANNED 9 STAGES
+## 11. PLANNED 8 STAGES
 
 1. Grey Strawberries
 2. Cafe Wall
@@ -238,9 +237,8 @@ When duplicating:
 4. Ebbinghaus
 5. Vertical–Horizontal
 6. Shepard Tables
-7. Schröder Staircase
-8. Hering Illusion
-9. Poggendorff Illusion
+7. Hering Illusion
+8. Poggendorff Illusion
 
 Development sequence may differ from final randomized order.
 
@@ -276,11 +274,6 @@ Development sequence may differ from final randomized order.
 - Same / Different
 - correct = Same
 - Reveal rotates/moves one tabletop onto the other to prove exact fit
-
-### Schröder Staircase
-- choose perceived orientation/direction
-- do not force one valid bistable interpretation to be “wrong”
-- Reveal demonstrates alternate interpretation(s)
 
 ### Hering
 - Straight / Curved

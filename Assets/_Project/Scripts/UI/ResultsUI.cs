@@ -45,7 +45,7 @@ namespace IllusionGame.UI
             var local = ranked.FirstOrDefault(x => x.ClientId == NetworkManager.Singleton.LocalClientId);
             var localRank = ranked.FindIndex(x => x.ClientId == NetworkManager.Singleton.LocalClientId) + 1;
             var stages = new List<string>();
-            for (var sequence = 0; sequence < 3; sequence++)
+            for (var sequence = 0; sequence <= questions.ActiveMapSequence.Value; sequence++)
             {
                 var found = false;
                 for (var i = 0; i < questions.StageResults.Count; i++)
@@ -59,6 +59,8 @@ namespace IllusionGame.UI
                             : "No answer · +0"
                         : mapId == MapId.CafeWall
                             ? result.Submitted ? $"{result.NumericAnswer:+0.00;-0.00;0.00}° · error {Mathf.Abs(result.NumericAnswer):0.00}° · {(result.Correct ? "Correct" : "Incorrect")}" : "No answer"
+                        : mapId == MapId.Ebbinghaus || mapId == MapId.VerticalHorizontal
+                            ? result.Submitted ? $"Size {Mathf.RoundToInt(result.NumericAnswer)} · {(result.Correct ? "Correct" : "Incorrect")} · +{(result.Correct ? 100 : 0)}" : "No answer · +0"
                             : result.Submitted ? $"{ChoiceName(mapId, result.Answer)} · {(result.Correct ? "Correct" : "Incorrect")}" : "No answer";
                     stages.Add($"Stage {sequence + 1}: {detail}");
                     found = true; break;
@@ -100,6 +102,8 @@ namespace IllusionGame.UI
         private void OnDestroy() => GameplayInputBlocker.SetBlocked(this, false);
         private static string ChoiceName(MapId mapId, int answer)
         {
+            if (mapId == MapId.Hering)
+                return answer == (int)AnswerType.First ? "직선" : answer == (int)AnswerType.Equal ? "곡선" : "Unknown answer";
             if (mapId == MapId.SteppingFeet)
                 return answer == (int)AnswerType.First ? "일정한 속도" : answer == (int)AnswerType.Equal ? "멈췄다가 움직인다" : "Unknown answer";
             return answer == (int)AnswerType.First ? "Yellow" : answer == (int)AnswerType.Equal ? "Same" : "Blue";
