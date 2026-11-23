@@ -19,6 +19,8 @@ namespace IllusionGame.UI
             thumbnail.enabled = record.played;
             emptyBackground.enabled = !record.played;
             correctMark.SetActive(record.played && record.correct);
+            if (record.played && definition.unscored)
+                stageLabel.text += "  ·  PLAYED";
         }
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using IllusionGame.Player;
+using IllusionGame.Map;
 using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
@@ -37,6 +38,12 @@ namespace IllusionGame.Networking
                 foreach (var renderer in visualRoot.GetComponentsInChildren<Renderer>(true)) renderer.enabled = !local;
             PlayerName.OnValueChanged += OnNameChanged;
             forceMoveSequence.OnValueChanged += OnForceMoveSequenceChanged;
+
+            if (local && forceMoveSequence.Value > 0)
+            {
+                ApplyForcedPosition(forcedPosition.Value);
+            }
+
             if (IsServer)
             {
                 var data = NetworkSessionManager.Instance?.GetSessionPlayer(OwnerClientId);
@@ -85,6 +92,18 @@ namespace IllusionGame.Networking
             ApplyForcedPosition(position);
         }
 
+        public void ServerDeliverReconnectId(string reconnectId)
+        {
+            if (!IsServer || string.IsNullOrWhiteSpace(reconnectId)) return;
+            ReceiveReconnectIdRpc(reconnectId, RpcTarget.Single(OwnerClientId, RpcTargetUse.Temp));
+        }
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        private void ReceiveReconnectIdRpc(string reconnectId, RpcParams rpcParams = default)
+        {
+            if (IsOwner) NetworkSessionManager.Instance?.StoreLocalReconnectId(reconnectId);
+        }
+
         private void OnForceMoveSequenceChanged(int previous, int current)
         {
             if (IsOwner) ApplyForcedPosition(forcedPosition.Value);
@@ -104,7 +123,10 @@ namespace IllusionGame.Networking
         private IEnumerator EnableLocalControlInLobby()
         {
             while (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != "Lobby") yield return null;
-            transform.position = new Vector3(((int)OwnerClientId % 2) * 2f - 1f, 0.05f, -3f + ((int)OwnerClientId / 2) * 2f);
+            yield return null;
+            var mapState = FindFirstObjectByType<MapTransitionNetworkState>();
+            if (mapState == null || mapState.CurrentMapId.Value == (int)MapId.None)
+                transform.position = new Vector3(((int)OwnerClientId % 2) * 2f - 1f, 0.05f, -3f + ((int)OwnerClientId / 2) * 2f);
             movement.enabled = true;
             interactor.enabled = true;
         }

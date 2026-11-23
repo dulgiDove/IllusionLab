@@ -28,7 +28,10 @@ namespace IllusionGame.UI
 
         private void Start()
         {
-            if (networkSession != null) networkSession.StatusChanged += ShowPlaceholder;
+            networkSession = NetworkSessionManager.Instance;
+
+            if (networkSession != null)
+                networkSession.StatusChanged += ShowPlaceholder;
         }
 
         private void OnDestroy()
@@ -36,7 +39,18 @@ namespace IllusionGame.UI
             if (networkSession != null) networkSession.StatusChanged -= ShowPlaceholder;
         }
 
-        public void ShowCreateRoomPlaceholder() => networkSession.CreateRoom("Player");
+        public void ShowCreateRoomPlaceholder()
+        {
+            var session = NetworkSessionManager.Instance;
+
+            if (session == null)
+            {
+                Debug.LogError("[MainMenu] NetworkSessionManager.Instance is missing.");
+                return;
+            }
+
+            session.CreateRoom("Player");
+        }
 
         public void ShowJoinRoomPlaceholder()
         {
@@ -48,9 +62,24 @@ namespace IllusionGame.UI
 
         public void SubmitJoinRoom()
         {
-            var normalizedCode = NetworkSessionManager.NormalizeRoomCode(roomCodeInput == null ? string.Empty : roomCodeInput.text);
-            if (roomCodeInput != null) roomCodeInput.text = normalizedCode;
-            networkSession.JoinRoom(normalizedCode, "Player");
+            var normalizedCode =
+                NetworkSessionManager.NormalizeRoomCode(
+                    roomCodeInput == null
+                        ? string.Empty
+                        : roomCodeInput.text);
+
+            if (roomCodeInput != null)
+                roomCodeInput.text = normalizedCode;
+
+            var session = NetworkSessionManager.Instance;
+
+            if (session == null)
+            {
+                Debug.LogError("[MainMenu] NetworkSessionManager.Instance is missing.");
+                return;
+            }
+
+            session.JoinRoom(normalizedCode, "Player");
         }
 
         public void ConfirmExit()

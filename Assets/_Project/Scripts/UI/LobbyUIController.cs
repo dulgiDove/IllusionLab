@@ -14,6 +14,7 @@ namespace IllusionGame.UI
         [SerializeField] private TMP_Text roomCodeLabel;
         [SerializeField] private TMP_Text playerCountLabel;
         [SerializeField] private TMP_Text playerListLabel;
+        [SerializeField] private GameObject sessionStatusUI;
         [SerializeField] private TMP_Text gameStateLabel;
         [SerializeField] private GameObject playerListPanel;
         [SerializeField] private GameObject namePanel;
@@ -74,6 +75,7 @@ namespace IllusionGame.UI
 
         private void OnGameStateChanged(bool previous, bool playing)
         {
+            sessionStatusUI.SetActive(!playing);
             gameStateLabel.text = playing ? "PLAYING - NEW JOINS LOCKED" : "WAITING FOR PLAYERS";
             playerListPanel.SetActive(!playing);
         }

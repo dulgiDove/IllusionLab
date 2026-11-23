@@ -18,6 +18,7 @@ namespace IllusionGame.Core
         public string stageId;
         public bool played;
         public bool correct;
+        public bool unscored;
 
         public CollectionStageRecord(string id)
         {

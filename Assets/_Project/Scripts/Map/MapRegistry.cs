@@ -27,5 +27,14 @@ namespace IllusionGame.Map
             }
             return lookup.TryGetValue(mapId, out var prefab) ? prefab : null;
         }
+
+        public int SequenceCount => entries?.Length ?? 0;
+
+        public MapId GetMapAtSequence(int sequence)
+        {
+            return entries != null && sequence >= 0 && sequence < entries.Length ? entries[sequence].mapId : MapId.None;
+        }
+
+        public bool IsFinalSequence(int sequence) => sequence >= 0 && sequence == SequenceCount - 1;
     }
 }

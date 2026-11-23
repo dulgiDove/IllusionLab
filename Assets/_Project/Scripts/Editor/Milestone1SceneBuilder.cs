@@ -121,8 +121,20 @@ namespace IllusionGame.EditorTools
             }
             if (fontAsset == null)
                 throw new InvalidOperationException("Could not import the bundled Inter TMP font asset.");
-            var material = AssetDatabase.LoadAssetAtPath<Material>(
-                targetResources + "/Fonts & Materials/Inter-Regular SDF Emissive Variant.mat");
+            var materialPath = targetResources + "/Fonts & Materials/Inter-Regular SDF UI.mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
+            if (material == null)
+            {
+                material = new Material(Shader.Find("TextMeshPro/Distance Field"))
+                {
+                    name = "Inter-Regular SDF UI"
+                };
+                AssetDatabase.CreateAsset(material, materialPath);
+            }
+            material.mainTexture = fontAsset.atlasTexture;
+            if (material.HasProperty("_TextureWidth")) material.SetFloat("_TextureWidth", fontAsset.atlasTexture.width);
+            if (material.HasProperty("_TextureHeight")) material.SetFloat("_TextureHeight", fontAsset.atlasTexture.height);
+            if (material.HasProperty("_GradientScale")) material.SetFloat("_GradientScale", fontAsset.atlasPadding + 1f);
             fontAsset.material = material;
             EditorUtility.SetDirty(material);
             EditorUtility.SetDirty(fontAsset);

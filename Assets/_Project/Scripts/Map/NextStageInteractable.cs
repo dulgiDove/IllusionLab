@@ -8,11 +8,15 @@ namespace IllusionGame.Map
     {
         private MapTransitionNetworkState state;
         private MapId mapId;
-        public string InteractionPrompt => NetworkManager.Singleton != null && NetworkManager.Singleton.IsHost ? "Open next stage" : "Host only";
+        private bool available = true;
+        public string InteractionPrompt => !available ? "Final stage - use End Game" :
+            NetworkManager.Singleton == null || !NetworkManager.Singleton.IsHost ? "Host only" :
+            state != null && state.CurrentStageState.Value == StageState.Completed ? "Open next stage" : "Available after reveal";
         public void Bind(MapTransitionNetworkState value, MapId id) { state = value; mapId = id; }
+        public void SetAvailable(bool value) => available = value;
         public void Interact(GameObjectInteractor interactor)
         {
-            if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsHost) state?.RequestNextStage(mapId);
+            if (available && NetworkManager.Singleton != null && NetworkManager.Singleton.IsHost && state != null && !state.IsFinalSequence(state.CurrentMapSequence.Value) && state.CurrentStageState.Value == StageState.Completed) state.RequestNextStage(mapId);
         }
     }
 }

@@ -13,6 +13,7 @@ namespace IllusionGame.Core
             public string stageId;
             public string displayName;
             public Sprite thumbnail;
+            public bool unscored;
         }
 
         public List<StageDefinition> stages = new();

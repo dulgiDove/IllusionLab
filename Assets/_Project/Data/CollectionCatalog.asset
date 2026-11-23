@@ -13,12 +13,15 @@ MonoBehaviour:
   m_Name: CollectionCatalog
   m_EditorClassIdentifier: Assembly-CSharp::IllusionGame.Core.CollectionCatalog
   stages:
-  - stageId: stage_01_ebbinghaus
-    displayName: Stage 01 - Ebbinghaus
+  - stageId: grey-strawberries
+    displayName: Grey Strawberries
     thumbnail: {fileID: 3832304900940996427, guid: cbb5b609a645b164ba4bb17d9d2c8b79, type: 2}
-  - stageId: stage_02_jastrow
-    displayName: Stage 02 - Jastrow
+    unscored: 0
+  - stageId: cafe-wall
+    displayName: "Caf\xE9 Wall"
     thumbnail: {fileID: -7599323804438876998, guid: 69a72573e63bc984c9229ef95867a3ec, type: 2}
-  - stageId: stage_03_muller_lyer
-    displayName: Stage 03 - Muller-Lyer
+    unscored: 0
+  - stageId: stepping-feet
+    displayName: Stepping Feet Illusion
     thumbnail: {fileID: -5471615317231610542, guid: 2af7ba8bc180433488ca37d0a55e37b5, type: 2}
+    unscored: 0

@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: MapRegistry
   m_EditorClassIdentifier: Assembly-CSharp::IllusionGame.Map.MapRegistry
   entries:
-  - mapId: 1
-    prefab: {fileID: 8534530650983042561, guid: b1c25d356f322094ba7e48b6910d4cbb, type: 3}
-  - mapId: 2
-    prefab: {fileID: 3780406630386528662, guid: 311387a50406dc74ea1fab4d575326fb, type: 3}
-  - mapId: 3
-    prefab: {fileID: 6522940688315833708, guid: b02f709811ee3f744a9c864c0b0e8abb, type: 3}
+  - mapId: 10
+    prefab: {fileID: 4591950873122421991, guid: 70fa446272af4fa458a6bddb74f4435b, type: 3}
+  - mapId: 11
+    prefab: {fileID: 585054765549468254, guid: b9cac084bbc100049bfc739d6ecb380e, type: 3}
+  - mapId: 12
+    prefab: {fileID: 2765043654149920311, guid: f5d909c0f63b3f34da791f7f853d49d3, type: 3}
