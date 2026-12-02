@@ -109,3 +109,5 @@ InitTestScene*.unity*
 Assets/Synty/
 Assets/Synty.meta
 AGENTS.md
+Docs/
+.vscode/
