@@ -747,7 +747,7 @@ MonoBehaviour:
   m_text: 'WASD: Move   Mouse: Look   E: Interact'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 2f7116f10747a67409388e93052ae222, type: 2}
-  m_sharedMaterial: {fileID: 2100000, guid: 0de2cbc3254a3474582045a04f2334a7, type: 2}
+  m_sharedMaterial: {fileID: 2100000, guid: 11107ba2789616348880cbce34b46131, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []

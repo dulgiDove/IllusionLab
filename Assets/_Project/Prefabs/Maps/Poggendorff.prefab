@@ -181,6 +181,8 @@ Transform:
   - {fileID: 5358876230500277}
   - {fileID: 826528870737579501}
   - {fileID: 497438757776240830}
+  - {fileID: 8760955121642732701}
+  - {fileID: 3941457238468964536}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &2710759955762948214
@@ -227,14 +229,14 @@ MonoBehaviour:
     correctAnswer: 1
     correctPaletteIndex: 0
     questionTimeLimit: 20
-    explanation: "\uAC00\uB9BC\uB9C9\uC774 \uC0AC\uB77C\uC9C0\uBA74 \uC2E4\uC81C
-      \uC9C1\uC120\uC758 \uC5F0\uC7A5\uC120\uACFC \uC81C\uCD9C\uD55C \uC704\uCE58\uB97C
-      \uC9C1\uC811 \uBE44\uAD50\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4."
+    explanation: "\uAC00\uC6B4\uB370 \uAC00\uB9BC\uB9C9 \uB54C\uBB38\uC5D0 \uB04A\uC5B4\uC9C4
+      \uC120\uC758 \uC2E4\uC81C \uC5F0\uACB0 \uC704\uCE58\uB97C \uB2E4\uB974\uAC8C
+      \uC778\uC2DD\uD558\uAC8C \uB429\uB2C8\uB2E4."
   revealView: {fileID: 0}
   nextStagePath: {fileID: 3685369092061665008}
-  endGamePath: {fileID: 0}
-  endGameButton: {fileID: 0}
-  endGameTrigger: {fileID: 0}
+  finalExitAnchor: {fileID: 8760955121642732701}
+  revealCameraPoint: {fileID: 3941457238468964536}
+  finalExitPresentation: 1
 --- !u!1 &786779420080864752
 GameObject:
   m_ObjectHideFlags: 0
@@ -2826,6 +2828,37 @@ MonoBehaviour:
   closedLocalPosition: {x: 0, y: 0, z: 0}
   openLocalPosition: {x: 0, y: 6, z: 0}
   moveSpeed: 4
+--- !u!1 &3832149104683884119
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3941457238468964536}
+  m_Layer: 0
+  m_Name: RevealCameraPoint
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3941457238468964536
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3832149104683884119}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0.038239498, y: -0.7060721, z: -0.038239498, w: 0.7060721}
+  m_LocalPosition: {x: 0, y: 1.65, z: 15}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2889451400352102899}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &4077560281186841404
 GameObject:
   m_ObjectHideFlags: 0
@@ -5112,6 +5145,37 @@ Transform:
   - {fileID: 6798375754693636889}
   - {fileID: 5940510196508382930}
   - {fileID: 7989364515167823127}
+  m_Father: {fileID: 2889451400352102899}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &7208770036039846788
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8760955121642732701}
+  m_Layer: 0
+  m_Name: FinalExitAnchor
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8760955121642732701
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7208770036039846788}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 1.5, y: 1.35, z: 27.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
   m_Father: {fileID: 2889451400352102899}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &7340244845878878783

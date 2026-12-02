@@ -10,28 +10,59 @@ namespace IllusionGame.Tests.Editor
     {
         private const string PrefabPath = "Assets/_Project/Prefabs/Maps/VerticalHorizontal.prefab";
 
-        [TestCase(50, true)]
-        [TestCase(49, false)]
-        [TestCase(51, false)]
+        [TestCase(118, true)]
+        [TestCase(115, false)]
+        [TestCase(121, false)]
         public void ExactMatchScoring_IsIntegerOnly(int answer, bool expected)
         {
-            Assert.That(StageQuestionNetworkState.IsExactSizeMatch(answer, VerticalHorizontalExperiment.TargetLength), Is.EqualTo(expected));
+            Assert.That(StageQuestionNetworkState.IsExactSizeMatch(answer, 118), Is.EqualTo(expected));
         }
 
         [Test]
-        public void LengthMapping_IsLinearAndOneUnitPerStep()
+        public void LogicalConfigurationAndVisualMappingMatchSpecification()
         {
-            Assert.That(VerticalHorizontalExperiment.LengthToMeters(50), Is.EqualTo(1.5f).Within(0.0001f));
-            Assert.That(VerticalHorizontalExperiment.LengthToMeters(21) - VerticalHorizontalExperiment.LengthToMeters(20), Is.EqualTo(0.03f).Within(0.0001f));
-            var values = new[] { 20, 30, 40, 50, 60, 70 }.Select(VerticalHorizontalExperiment.LengthToMeters).ToArray();
+            Assert.That(VerticalHorizontalExperiment.StartingLength, Is.EqualTo(70));
+            Assert.That(VerticalHorizontalExperiment.AdjustmentStep, Is.EqualTo(3));
+            Assert.That(VerticalHorizontalExperiment.MinimumLength, Is.EqualTo(70));
+            Assert.That(VerticalHorizontalExperiment.MaximumLength, Is.EqualTo(130));
+            Assert.That(VerticalHorizontalExperiment.TargetMinimum, Is.EqualTo(100));
+            Assert.That(VerticalHorizontalExperiment.TargetMaximum, Is.EqualTo(130));
+            Assert.That(VerticalHorizontalExperiment.MetersPerLengthUnit, Is.EqualTo(0.013f));
+            var values = new[] { 70, 100, 130 }.Select(VerticalHorizontalExperiment.LengthToMeters).ToArray();
             for (var i = 1; i < values.Length; i++) Assert.That(values[i], Is.GreaterThan(values[i - 1]));
-            Assert.That(VerticalHorizontalExperiment.LengthToMeters(50), Is.EqualTo(VerticalHorizontalExperiment.LengthToMeters(VerticalHorizontalExperiment.TargetLength)));
+            Assert.That(VerticalHorizontalExperiment.LengthToMeters(130), Is.EqualTo(1.69f).Within(0.0001f));
         }
 
-        [TestCase(20)]
-        [TestCase(50)]
+        [Test]
+        public void ReachableTargetsAreDerivedFromStartingLengthAndStep()
+        {
+            var count = VerticalHorizontalExperiment.ReachableValueCountInRange(
+                VerticalHorizontalExperiment.TargetMinimum, VerticalHorizontalExperiment.TargetMaximum);
+            var values = Enumerable.Range(0, count)
+                .Select(i => VerticalHorizontalExperiment.ReachableValueAtIndex(
+                    VerticalHorizontalExperiment.TargetMinimum, VerticalHorizontalExperiment.TargetMaximum, i))
+                .ToArray();
+
+            Assert.That(values, Is.EqualTo(new[] { 100, 103, 106, 109, 112, 115, 118, 121, 124, 127, 130 }));
+            foreach (var value in values)
+                Assert.That(VerticalHorizontalExperiment.IsReachableFromStart(value), Is.True);
+        }
+
+        [Test]
+        public void AdjustmentChangesByThreeAndClampsAtBounds()
+        {
+            Assert.That(VerticalHorizontalExperiment.StepValue(70, 1), Is.EqualTo(73));
+            Assert.That(VerticalHorizontalExperiment.StepValue(73, 1), Is.EqualTo(76));
+            Assert.That(VerticalHorizontalExperiment.StepValue(76, -1), Is.EqualTo(73));
+            Assert.That(VerticalHorizontalExperiment.StepValue(70, -1), Is.EqualTo(70));
+            Assert.That(VerticalHorizontalExperiment.StepValue(127, 1), Is.EqualTo(130));
+            Assert.That(VerticalHorizontalExperiment.StepValue(130, 1), Is.EqualTo(130));
+        }
+
         [TestCase(70)]
-        public void VerticalTopEndpoint_RemainsAnchoredWhileOnlyBottomMoves(int value)
+        [TestCase(100)]
+        [TestCase(130)]
+        public void VerticalBottomEndpointRemainsAnchoredWhileTopMoves(int value)
         {
             var junction = new Vector3(0f, 0.885f, -3.85f);
             var length = VerticalHorizontalExperiment.LengthToMeters(value);
@@ -39,8 +70,8 @@ namespace IllusionGame.Tests.Editor
             var topEndpoint = center + Vector3.up * (length * 0.5f);
             var bottomEndpoint = center - Vector3.up * (length * 0.5f);
 
-            Assert.That(topEndpoint, Is.EqualTo(junction));
-            Assert.That(bottomEndpoint.y, Is.EqualTo(junction.y - length).Within(0.0001f));
+            Assert.That(Vector3.Distance(bottomEndpoint, junction), Is.LessThan(0.0001f));
+            Assert.That(topEndpoint.y, Is.EqualTo(junction.y + length).Within(0.0001f));
         }
 
         [Test]
@@ -52,9 +83,9 @@ namespace IllusionGame.Tests.Editor
                 var module = root.GetComponent<MapModule>();
                 Assert.That(module.MapId, Is.EqualTo(MapId.VerticalHorizontal));
                 Assert.That(module.QuestionData.interactionType, Is.EqualTo(StageInteractionType.SizeAdjustment));
-                Assert.That(module.QuestionData.minimumNumericAnswer, Is.EqualTo(20));
-                Assert.That(module.QuestionData.maximumNumericAnswer, Is.EqualTo(70));
-                Assert.That(module.QuestionData.correctNumericAnswer, Is.EqualTo(50));
+                Assert.That(module.QuestionData.minimumNumericAnswer, Is.EqualTo(70));
+                Assert.That(module.QuestionData.maximumNumericAnswer, Is.EqualTo(130));
+                Assert.That(module.QuestionData.correctNumericAnswer, Is.EqualTo(0));
                 Assert.That(root.transform.Find("Stage Area/CafeWallExperiment"), Is.Null);
                 var experiment = root.transform.Find("Stage Area/VerticalHorizontalExperiment");
                 Assert.That(experiment, Is.Not.Null);
@@ -81,11 +112,11 @@ namespace IllusionGame.Tests.Editor
         }
 
         [Test]
-        public void Registry_OrderKeepsSteppingFeetLast()
+        public void Registry_ContainsExactlyEightPlayableStages()
         {
             var registry = AssetDatabase.LoadAssetAtPath<MapRegistry>("Assets/_Project/Data/MapRegistry.asset");
             var ids = Enumerable.Range(0, registry.SequenceCount).Select(registry.GetMapAtSequence).ToArray();
-            CollectionAssert.AreEqual(new[] { MapId.GreyStrawberries, MapId.CafeWall, MapId.Ebbinghaus, MapId.VerticalHorizontal, MapId.Hering, MapId.Poggendorff, MapId.ShepardTables, MapId.SteppingFeet }, ids);
+            Assert.That(MapRegistry.IsCompletePlayableSet(ids), Is.True);
         }
     }
 }

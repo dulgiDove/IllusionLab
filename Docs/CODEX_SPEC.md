@@ -76,26 +76,20 @@ A Unity Player Build does NOT grant permission to execute any stage/map builder.
 
 ---
 
-# 5. CURRENT DEVELOPMENT STAGE ORDER
+# 5. CURRENT PLAYABLE STAGE FLOW
 
-Until all planned stages are complete:
+At the start of a new gameplay session, the Host/server creates one shuffled permutation containing all 8 active playable stages exactly once.
 
-**Stepping Feet stays last.**
+Stepping Feet is a normal stage and may appear first, in the middle, or last.
 
-Every new stage is inserted BEFORE Stepping Feet.
+Current flow:
 
-Development flow:
-
-`Grey Strawberries`
-→ `Cafe Wall`
-→ `[new stage(s)]`
-→ `Stepping Feet`
-→ `End Portal`
+`8 Host-shuffled playable stages`
+→ `actual final map's FinalExitAnchor`
+→ `FinalExit_WallButton or FinalExit_Portal`
 → `Results`
 
-Do NOT randomize stage order yet.
-
-Do NOT detach the final End Portal from Stepping Feet until the final randomization milestone begins.
+Clients do not independently generate stage order. Reconnect preserves the active session's authoritative permutation and sequence index.
 
 ---
 
@@ -204,7 +198,7 @@ Preserve the CURRENT manually edited pattern/layout/size unless explicitly asked
 
 Existing stage.
 
-During development it MUST remain the final playable stage.
+It is a normal playable stage with no forced sequence position.
 
 Question:
 `파란색 점에 집중해주세요. 두 물체는 일정한 속도로 움직이나요?`
@@ -223,7 +217,7 @@ Preserve:
 - current angular speed
 - current room/map structure
 
-The current End Portal / final Results transition stays associated with the end-of-demo flow until final randomization work.
+The End Portal / final Results transition belongs to the independent `FinalExitModule`, not to Stepping Feet.
 
 ---
 
@@ -408,39 +402,37 @@ Extend existing systems minimally.
 
 ---
 
-# 11. NEW STAGE INSERTION RULE
+# 11. PLAYABLE STAGE REGISTRATION RULE
 
-Whenever one new stage is finished:
+The playable registry contains exactly the 8 active illusion stages. Stage identity and question/scoring configuration remain Map-ID-based; sequence position comes only from the authoritative shuffled order.
 
-1. register it through the existing map/stage registration architecture,
-2. insert it BEFORE Stepping Feet,
-3. keep Stepping Feet last,
-4. verify transition into the new stage,
-5. verify transition out of the new stage,
-6. verify Stepping Feet still ends the demo,
-7. verify End Portal / Results still function.
-
-Do NOT randomize during this step.
+`FinalExitModule`, base/template prefabs, and deprecated/reserved Map IDs are not playable registry entries and are never shuffled.
 
 ---
 
-# 12. FINAL RANDOMIZATION MILESTONE
+# 12. FINALIZED RANDOMIZATION ARCHITECTURE
 
-Start this only after all 8 stages work correctly in fixed development order.
+Final-only End Portal/result-transition behavior is separate from Stepping Feet. Stepping Feet is a normal stage.
 
-## Step 1 — Separate final-only behavior
-Detach final-only End Portal/result-transition behavior from Stepping Feet.
+## Final Exit presentations
+Use one shared Host-authoritative end-game/results flow with two spatial presentations selected by the actual final shuffled map.
 
-Stepping Feet becomes a normal stage.
+- `FinalExit_WallButton`: Cafe Wall, Ebbinghaus, Vertical–Horizontal, Hering, and Poggendorff.
+- `FinalExit_Portal`: Grey Strawberries, Shepard Tables, and Stepping Feet.
 
-## Step 2 — Final Exit module
-Create/reuse a separate final exit module.
+Every playable map owns a serialized `FinalExitAnchor`. Runtime creates only the selected presentation at the actual final map's anchor. Non-final maps do not display a final exit, and their normal NextStage behavior is unchanged.
+
+Both presentations use the same completion sequence:
+
+`Host control interaction → authoritative portal open → portal crossing → Results`
+
+The Cafe-style presentation shows only an empty, traversable frame before activation. Its wall-mounted Host control reveals the portal and activates the shared end trigger; the wall control never enters Results directly.
 
 Conceptually:
 
-`Any Final Stage → Final Exit Module → End Portal → Results`
+`Any Final Stage → its FinalExitAnchor → selected presentation → shared EndGame logic → Results`
 
-## Step 3 — Host-authoritative shuffle
+## Host-authoritative shuffle
 Host generates one shuffled order containing all 8 stages exactly once.
 
 Example:
@@ -455,14 +447,14 @@ Example:
 → `Vertical–Horizontal`
 → `Final Exit`
 
-## Step 4 — Synchronization
+## Synchronization
 Synchronize the Host-selected order to all Clients.
 
 Clients must NOT independently shuffle.
 
 Reconnect/late-join recovery must reuse the existing authoritative order rather than generate a new one.
 
-## Step 5 — Validation
+## Validation
 Verify:
 - all 8 stages appear exactly once
 - no duplicates
@@ -473,11 +465,8 @@ Verify:
 
 ---
 
-# 13. DO NOT DO THESE YET
+# 13. ARCHITECTURE LIMITS
 
-Until specifically requested:
-- do not randomize stage order
-- do not detach End Portal from Stepping Feet
 - do not refactor all maps into a new framework
 - do not replace NGO
 - do not replace Relay

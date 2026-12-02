@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using IllusionGame.Map;
 using UnityEngine;
 
 namespace IllusionGame.Core
@@ -10,6 +11,7 @@ namespace IllusionGame.Core
         [Serializable]
         public sealed class StageDefinition
         {
+            public MapId mapId;
             public string stageId;
             public string displayName;
             public Sprite thumbnail;

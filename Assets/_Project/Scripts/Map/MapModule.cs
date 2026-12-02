@@ -2,6 +2,12 @@ using UnityEngine;
 
 namespace IllusionGame.Map
 {
+    public enum FinalExitPresentationType
+    {
+        Portal,
+        WallButton
+    }
+
     [System.Serializable]
     public sealed class StageQuestionData
     {
@@ -46,9 +52,9 @@ namespace IllusionGame.Map
         [SerializeField] private StageQuestionData questionData = new();
         [SerializeField] private StageRevealView revealView;
         [SerializeField] private GameObject nextStagePath;
-        [SerializeField] private GameObject endGamePath;
-        [SerializeField] private EndGameInteractable endGameButton;
-        [SerializeField] private EndGamePortalTrigger endGameTrigger;
+        [SerializeField] private Transform finalExitAnchor;
+        [SerializeField] private Transform revealCameraPoint;
+        [SerializeField] private FinalExitPresentationType finalExitPresentation;
 
         public MapId MapId => mapId;
         public Transform EnterPoint => enterPoint;
@@ -56,6 +62,9 @@ namespace IllusionGame.Map
         public Transform ForceMovePoint => forceMovePoint;
         public StageQuestionData QuestionData => questionData;
         public NetworkDoorView NextStageDoor => nextStageDoor;
+        public Transform FinalExitAnchor => finalExitAnchor;
+        public Transform RevealCameraPoint => revealCameraPoint;
+        public FinalExitPresentationType FinalExitPresentation => finalExitPresentation;
         public bool HasReachedEntryLine(Vector3 worldPosition) => Vector3.Dot(worldPosition - stageEntryLine.position, stageEntryLine.forward) >= -1f;
 
         public void Bind(MapTransitionNetworkState state)
@@ -67,9 +76,6 @@ namespace IllusionGame.Map
             var isFinal = state.IsFinalSequence(state.CurrentMapSequence.Value);
             if (nextStagePath != null) nextStagePath.SetActive(true);
             nextStageButton?.SetAvailable(!isFinal);
-            if (endGamePath != null) endGamePath.SetActive(isFinal);
-            endGameButton?.Bind(state, mapId);
-            endGameTrigger?.Bind(state, mapId);
         }
     }
 }

@@ -177,7 +177,11 @@ namespace IllusionGame.Networking
         {
             if (UnityServices.State != ServicesInitializationState.Initialized)
             {
-                servicesInitializationTask ??= UnityServices.InitializeAsync();
+                var initializationOptions = new InitializationOptions();
+                var commandLineArguments = Environment.GetCommandLineArgs();
+                if (Array.IndexOf(commandLineArguments, "-m2host") >= 0) initializationOptions.SetProfile("illusion-validation-host");
+                else if (Array.IndexOf(commandLineArguments, "-m2client") >= 0) initializationOptions.SetProfile("illusion-validation-client");
+                servicesInitializationTask ??= UnityServices.InitializeAsync(initializationOptions);
                 try { await servicesInitializationTask; }
                 catch { servicesInitializationTask = null; throw; }
             }
@@ -189,9 +193,25 @@ namespace IllusionGame.Networking
         public void SetGameStarted()
         {
             if (!manager.IsServer) return;
+            SyncSessionNamesFromLobbyPlayers();
             GameStarted = true;
             LockMultiplayerSessionAsync();
             Debug.Log("[M2] Server state changed to Playing; new joins locked.");
+        }
+
+        private void SyncSessionNamesFromLobbyPlayers()
+        {
+            foreach (var client in manager.ConnectedClientsList)
+            {
+                var lobbyPlayer = client.PlayerObject != null
+                    ? client.PlayerObject.GetComponent<NetworkLobbyPlayer>()
+                    : null;
+                var currentName = lobbyPlayer?.PlayerName.Value.ToString();
+                if (string.IsNullOrWhiteSpace(currentName)) continue;
+
+                var data = GetSessionPlayer(client.ClientId);
+                if (data != null) data.playerName = currentName;
+            }
         }
 
         private async void LockMultiplayerSessionAsync()

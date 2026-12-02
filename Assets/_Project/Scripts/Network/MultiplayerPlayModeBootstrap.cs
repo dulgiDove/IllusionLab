@@ -34,6 +34,9 @@ namespace IllusionGame.Networking
             if (host)
             {
                 NetworkSessionManager.Instance.CreateRoom("HostPlayer");
+                var roomCodeTimeout = Time.realtimeSinceStartup + 15f;
+                while (string.IsNullOrEmpty(NetworkSessionManager.Instance.RoomCode) && Time.realtimeSinceStartup < roomCodeTimeout)
+                    yield return null;
                 Directory.CreateDirectory(Path.GetDirectoryName(SharedRoomCodePath));
                 File.WriteAllText(SharedRoomCodePath, NetworkSessionManager.Instance.RoomCode);
                 yield return new WaitForSeconds(3f);
@@ -87,16 +90,18 @@ namespace IllusionGame.Networking
             MapTransitionNetworkState maps;
             do { yield return null; maps = FindFirstObjectByType<MapTransitionNetworkState>(); } while (maps == null || maps.DoorState.Value != NetworkDoorState.Open);
             var questions = FindFirstObjectByType<StageQuestionNetworkState>();
-            for (var sequence = 0; sequence < 3; sequence++)
+            var stageCount = maps.AuthoritativeMapOrder.Count;
+            Debug.Log($"[MAPORDERTEST] HOST order={FormatMapOrder(maps)} count={stageCount} unique={Enumerable.Range(0, stageCount).Select(maps.GetMapIdForSequence).Distinct().Count()}");
+            for (var sequence = 0; sequence < stageCount; sequence++)
             {
                 yield return WalkLocalPlayerToZ(FindCurrentModule(maps).ForceMovePoint.position.z);
                 while (maps.CurrentStageState.Value != StageState.Question) yield return null;
                 SubmitValidationAnswer(questions, maps, sequence == 0 ? -1.2f : .8f, sequence == 0 ? 0 : 1);
                 while (maps.CurrentStageState.Value != StageState.Completed) yield return null;
-                Debug.Log($"[M5TEST] HOST_STAGE_COMPLETED sequence={sequence} final={maps.IsFinalSequence(sequence)} score={FormatScores(questions)}");
+                Debug.Log($"[M5TEST] HOST_STAGE_COMPLETED sequence={sequence} map={(MapId)maps.CurrentMapId.Value} final={maps.IsFinalSequence(sequence)} score={FormatScores(questions)}");
                 LogRearSealValidation(maps, sequence);
                 yield return new WaitForSeconds(1.5f);
-                if (sequence < 2)
+                if (sequence < stageCount - 1)
                 {
                     maps.RequestOpenEndGame((MapId)maps.CurrentMapId.Value);
                     maps.RequestNextStage((MapId)maps.CurrentMapId.Value);
@@ -109,8 +114,14 @@ namespace IllusionGame.Networking
             maps.RequestNextStage(finalMap); yield return new WaitForSeconds(.5f);
             Debug.Log($"[M5TEST] FINAL_NO_WRAP sequence={maps.CurrentMapSequence.Value} map={(MapId)maps.CurrentMapId.Value}");
             maps.RequestOpenEndGame(finalMap); maps.RequestOpenEndGame(finalMap); yield return new WaitForSeconds(.5f);
-            Debug.Log($"[M5TEST] EXIT_OPEN open={maps.EndGameExitOpen.Value} phase={maps.Phase.Value}");
-            var trigger = FindFirstObjectByType<EndGamePortalTrigger>();
+            Debug.Log($"[M5TEST] EXIT_OPEN open={maps.EndGameExitOpen.Value} phase={maps.Phase.Value} presentation={finalModule.FinalExitPresentation}");
+            var trigger = FindObjectsByType<EndGamePortalTrigger>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault();
+            Debug.Log($"[M5TEST] FINAL_TRIGGER found={trigger != null} active={trigger?.gameObject.activeInHierarchy}");
+            if (trigger == null)
+            {
+                Debug.LogError("[M5TEST] Final exit portal trigger was not found.");
+                yield break;
+            }
             yield return CrossPortalTrigger(trigger.transform);
             while (maps.Phase.Value != GamePhase.Results) yield return null;
             yield return null;
@@ -127,15 +138,27 @@ namespace IllusionGame.Networking
             MapTransitionNetworkState maps;
             do { yield return null; maps = FindFirstObjectByType<MapTransitionNetworkState>(); } while (maps == null || maps.DoorState.Value != NetworkDoorState.Open);
             var questions = FindFirstObjectByType<StageQuestionNetworkState>();
-            for (var sequence = 0; sequence < 3; sequence++)
+            var stageCount = maps.AuthoritativeMapOrder.Count;
+            Debug.Log($"[MAPORDERTEST] CLIENT order={FormatMapOrder(maps)} count={stageCount} unique={Enumerable.Range(0, stageCount).Select(maps.GetMapIdForSequence).Distinct().Count()}");
+            for (var sequence = 0; sequence < stageCount; sequence++)
             {
                 yield return WalkLocalPlayerToZ(FindCurrentModule(maps).ForceMovePoint.position.z);
                 while (maps.CurrentStageState.Value != StageState.Question) yield return null;
                 SubmitValidationAnswer(questions, maps, sequence == 1 ? 2.8f : 0f, sequence == 0 ? 3 : sequence == 2 ? 0 : 1);
+                if (sequence == 1)
+                {
+                    var orderBeforeReconnect = FormatMapOrder(maps);
+                    var sequenceBeforeReconnect = maps.CurrentMapSequence.Value;
+                    yield return ReconnectClient(roomCode, "m5-active-order", 1f);
+                    maps = FindFirstObjectByType<MapTransitionNetworkState>();
+                    questions = FindFirstObjectByType<StageQuestionNetworkState>();
+                    while (maps == null || maps.AuthoritativeMapOrder.Count != stageCount) yield return null;
+                    Debug.Log($"[MAPORDERTEST] CLIENT_RECONNECTED orderUnchanged={orderBeforeReconnect == FormatMapOrder(maps)} sequenceUnchanged={sequenceBeforeReconnect == maps.CurrentMapSequence.Value} order={FormatMapOrder(maps)}");
+                }
                 while (maps.CurrentStageState.Value != StageState.Completed) yield return null;
                 maps.RequestNextStage((MapId)maps.CurrentMapId.Value);
                 maps.RequestOpenEndGame((MapId)maps.CurrentMapId.Value);
-                if (sequence < 2) while (maps.CurrentMapSequence.Value != sequence + 1 || maps.DoorState.Value != NetworkDoorState.Open) yield return null;
+                if (sequence < stageCount - 1) while (maps.CurrentMapSequence.Value != sequence + 1 || maps.DoorState.Value != NetworkDoorState.Open) yield return null;
             }
             while (maps.Phase.Value != GamePhase.Results) yield return null;
             var scoreBefore = FormatScores(questions);
@@ -183,9 +206,13 @@ namespace IllusionGame.Networking
             {
                 case StageInteractionType.Palette: questions.SubmitPalette(discrete); break;
                 case StageInteractionType.AngleAdjustment: questions.SubmitAngle(angle); break;
+                case StageInteractionType.SizeAdjustment: questions.SubmitSize(Mathf.RoundToInt(module.QuestionData.minimumNumericAnswer)); break;
                 default: questions.SubmitAnswer((AnswerType)discrete); break;
             }
         }
+
+        private static string FormatMapOrder(MapTransitionNetworkState maps) =>
+            string.Join(" -> ", Enumerable.Range(0, maps.AuthoritativeMapOrder.Count).Select(maps.GetMapIdForSequence));
 
         private static IEnumerator ValidateMilestone4UiClient()
         {

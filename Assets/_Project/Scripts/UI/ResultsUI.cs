@@ -53,15 +53,16 @@ namespace IllusionGame.UI
                     var result = questions.StageResults[i];
                     if (result.SessionOrder != local.SessionOrder || result.MapSequence != sequence) continue;
                     var mapId = (MapId)result.MapId;
+                    var correctness = result.Correct ? "정답" : "오답";
                     var detail = mapId == MapId.GreyStrawberries
                         ? result.Submitted
-                            ? $"{PaletteName(result.Answer)} · {(result.Correct ? "Correct" : "Incorrect")} · +{(result.Correct ? 100 : 0)}"
-                            : "No answer · +0"
+                            ? $"{PaletteName(result.Answer)} · {correctness}"
+                            : "No answer"
                         : mapId == MapId.CafeWall
-                            ? result.Submitted ? $"{result.NumericAnswer:+0.00;-0.00;0.00}° · error {Mathf.Abs(result.NumericAnswer):0.00}° · {(result.Correct ? "Correct" : "Incorrect")}" : "No answer"
+                            ? result.Submitted ? $"{result.NumericAnswer:+0.00;-0.00;0.00}° · error {Mathf.Abs(result.NumericAnswer):0.00}° · {correctness}" : "No answer"
                         : mapId == MapId.Ebbinghaus || mapId == MapId.VerticalHorizontal
-                            ? result.Submitted ? $"Size {Mathf.RoundToInt(result.NumericAnswer)} · {(result.Correct ? "Correct" : "Incorrect")} · +{(result.Correct ? 100 : 0)}" : "No answer · +0"
-                            : result.Submitted ? $"{ChoiceName(mapId, result.Answer)} · {(result.Correct ? "Correct" : "Incorrect")}" : "No answer";
+                            ? result.Submitted ? $"Size {Mathf.RoundToInt(result.NumericAnswer)} · {correctness}" : "No answer"
+                            : result.Submitted ? $"{ChoiceName(mapId, result.Answer)} · {correctness}" : "No answer";
                     stages.Add($"Stage {sequence + 1}: {detail}");
                     found = true; break;
                 }

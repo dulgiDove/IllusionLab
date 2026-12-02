@@ -68,17 +68,11 @@ namespace IllusionGame.Tests.Editor
         }
 
         [Test]
-        public void Registry_OrderKeepsHeringBeforeFinalSteppingFeet()
+        public void Registry_ContainsExactlyEightPlayableStages()
         {
             var registry = AssetDatabase.LoadAssetAtPath<MapRegistry>("Assets/_Project/Data/MapRegistry.asset");
             var ids = Enumerable.Range(0, registry.SequenceCount).Select(registry.GetMapAtSequence).ToArray();
-            CollectionAssert.AreEqual(new[]
-            {
-                MapId.GreyStrawberries, MapId.CafeWall, MapId.Ebbinghaus,
-                MapId.VerticalHorizontal, MapId.Hering, MapId.Poggendorff,
-                MapId.ShepardTables, MapId.SteppingFeet
-            }, ids);
-            Assert.That(registry.IsFinalSequence(registry.SequenceCount - 1), Is.True);
+            Assert.That(MapRegistry.IsCompletePlayableSet(ids), Is.True);
         }
 
         [Test]

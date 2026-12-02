@@ -12,6 +12,7 @@ namespace IllusionGame.Map
         [SerializeField] private GameObject occluder;
         [SerializeField] private GameObject trueContinuation;
         private MapTransitionNetworkState maps;
+        private StagePresentationController presentation;
         private Vector3 leftOrigin;
         private int localValue;
         private bool revealApplied;
@@ -29,12 +30,19 @@ namespace IllusionGame.Map
             if (trueContinuation != null) trueContinuation.SetActive(false);
         }
 
-        private void Start() => maps = FindFirstObjectByType<MapTransitionNetworkState>();
+        private void Start()
+        {
+            maps = FindFirstObjectByType<MapTransitionNetworkState>();
+            presentation = FindFirstObjectByType<StagePresentationController>();
+        }
 
         private void Update()
         {
             if (maps == null) return;
-            var reveal = maps.CurrentStageState.Value == StageState.Reveal || maps.CurrentStageState.Value == StageState.Completed;
+            var state = maps.CurrentStageState.Value;
+            var reveal = presentation != null
+                ? presentation.ShouldShowRevealVisuals(state)
+                : state == StageState.Reveal || state == StageState.Completed;
             if (reveal == revealApplied) return;
             revealApplied = reveal;
             if (occluder != null) occluder.SetActive(!reveal);

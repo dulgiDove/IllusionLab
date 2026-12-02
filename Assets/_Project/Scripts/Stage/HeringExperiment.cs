@@ -9,6 +9,7 @@ namespace IllusionGame.Map
         [SerializeField] private Transform centerLineRight;
 
         private MapTransitionNetworkState maps;
+        private StagePresentationController presentation;
 
         public GameObject RadialLines => radialLines;
         public Transform CenterLineLeft => centerLineLeft;
@@ -18,6 +19,7 @@ namespace IllusionGame.Map
         private void Start()
         {
             maps = FindFirstObjectByType<MapTransitionNetworkState>();
+            presentation = FindFirstObjectByType<StagePresentationController>();
             ApplyRevealState();
         }
 
@@ -26,7 +28,11 @@ namespace IllusionGame.Map
         private void ApplyRevealState()
         {
             if (maps == null || radialLines == null) return;
-            radialLines.SetActive(ShouldShowRadials(maps.CurrentStageState.Value));
+            var state = maps.CurrentStageState.Value;
+            var reveal = presentation != null
+                ? presentation.ShouldShowRevealVisuals(state)
+                : state == StageState.Reveal || state == StageState.Completed;
+            radialLines.SetActive(!reveal);
         }
     }
 }

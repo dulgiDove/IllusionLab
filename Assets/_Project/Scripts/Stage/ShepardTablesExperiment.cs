@@ -11,6 +11,7 @@ namespace IllusionGame.Map
         [SerializeField] private GameObject leftApron;
         [SerializeField] private GameObject rightApron;
         private MapTransitionNetworkState maps;
+        private StagePresentationController presentation;
         private Vector3 leftStartLocalPosition;
         private Quaternion leftStartLocalRotation;
         private bool initialized;
@@ -36,12 +37,19 @@ namespace IllusionGame.Map
             initialized = true;
         }
 
-        private void Start() => maps = FindFirstObjectByType<MapTransitionNetworkState>();
+        private void Start()
+        {
+            maps = FindFirstObjectByType<MapTransitionNetworkState>();
+            presentation = FindFirstObjectByType<StagePresentationController>();
+        }
 
         private void Update()
         {
             if (!initialized || maps == null) return;
-            var reveal = maps.CurrentStageState.Value == StageState.Reveal || maps.CurrentStageState.Value == StageState.Completed;
+            var state = maps.CurrentStageState.Value;
+            var reveal = presentation != null
+                ? presentation.ShouldShowRevealVisuals(state)
+                : state == StageState.Reveal || state == StageState.Completed;
             if (leftLegs != null) leftLegs.SetActive(!reveal);
             if (rightLegs != null) rightLegs.SetActive(!reveal);
             if (leftApron != null) leftApron.SetActive(!reveal);
@@ -52,9 +60,11 @@ namespace IllusionGame.Map
                 leftTabletop.localRotation = leftStartLocalRotation;
                 return;
             }
-            var duration = 2.5f;
-            var remaining = Mathf.Max(0f, (float)(maps.GetComponent<StageQuestionNetworkState>().RevealDeadlineServerTime.Value - maps.NetworkManager.ServerTime.Time));
-            var t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(((float)StageQuestionNetworkState.RevealDurationSeconds - remaining) / duration));
+            const float duration = 2.5f;
+            var revealElapsed = presentation != null
+                ? presentation.RevealVisualElapsedSeconds(state)
+                : float.PositiveInfinity;
+            var t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(revealElapsed / duration));
             var startPosition = leftTabletop.parent.TransformPoint(leftStartLocalPosition);
             var startRotation = leftTabletop.parent.rotation * leftStartLocalRotation;
             leftTabletop.position = Vector3.Lerp(startPosition, rightTabletop.position, t);

@@ -13,15 +13,43 @@ MonoBehaviour:
   m_Name: CollectionCatalog
   m_EditorClassIdentifier: Assembly-CSharp::IllusionGame.Core.CollectionCatalog
   stages:
-  - stageId: grey-strawberries
+  - mapId: 10
+    stageId: grey-strawberries
     displayName: Grey Strawberries
     thumbnail: {fileID: 3832304900940996427, guid: cbb5b609a645b164ba4bb17d9d2c8b79, type: 2}
     unscored: 0
-  - stageId: cafe-wall
+  - mapId: 11
+    stageId: cafe-wall
     displayName: "Caf\xE9 Wall"
     thumbnail: {fileID: -7599323804438876998, guid: 69a72573e63bc984c9229ef95867a3ec, type: 2}
     unscored: 0
-  - stageId: stepping-feet
-    displayName: Stepping Feet Illusion
+  - mapId: 13
+    stageId: ebbinghaus
+    displayName: Ebbinghaus
+    thumbnail: {fileID: 0}
+    unscored: 0
+  - mapId: 14
+    stageId: vertical-horizontal
+    displayName: VerticalHorizontal
+    thumbnail: {fileID: 0}
+    unscored: 0
+  - mapId: 15
+    stageId: hering
+    displayName: Hering
+    thumbnail: {fileID: 0}
+    unscored: 0
+  - mapId: 16
+    stageId: poggendorff
+    displayName: Poggendorff
+    thumbnail: {fileID: 0}
+    unscored: 0
+  - mapId: 17
+    stageId: shepard-tables
+    displayName: Shepard Tables
+    thumbnail: {fileID: 0}
+    unscored: 0
+  - mapId: 12
+    stageId: stepping-feet
+    displayName: Stepping Feet
     thumbnail: {fileID: -5471615317231610542, guid: 2af7ba8bc180433488ca37d0a55e37b5, type: 2}
     unscored: 0

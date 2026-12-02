@@ -172,31 +172,29 @@ Preserve this separation unless explicitly asked to refactor it.
 
 ---
 
-## 8. CURRENT DEVELOPMENT ORDER
+## 8. CURRENT PLAYABLE STAGE FLOW
 
-During development:
+The Host/server generates one shuffled order containing all 8 playable stages exactly once at the start of a new gameplay session.
 
-**Stepping Feet MUST remain the final playable stage.**
-
-Every newly completed stage is inserted BEFORE Stepping Feet.
+Stepping Feet is a normal playable stage and may appear at any position in that order.
 
 Current conceptual flow:
 
-`Grey Strawberries → Cafe Wall → [new stages...] → Stepping Feet → End Portal → Results`
-
-Do NOT implement random stage order yet.
+`8 Host-shuffled playable stages → map-specific FinalExitAnchor → selected final-exit presentation → Results`
 
 ---
 
-## 9. RANDOMIZATION IS FINAL-MILESTONE WORK ONLY
+## 9. FINALIZED RANDOMIZATION ARCHITECTURE
 
-Only after all 8 stages are implemented and validated:
-1. Separate final-only End Portal / end-of-game behavior from Stepping Feet.
-2. Make Stepping Feet a normal stage.
-3. Create/reuse a separate Final Exit module.
-4. Host chooses one shuffled 8-stage order.
-5. Synchronize that Host-authoritative order to all Clients.
-6. Attach the Final Exit module after whichever stage is last.
+1. The Host/server chooses one shuffled 8-stage order per new gameplay session.
+2. All 8 active playable stages appear exactly once.
+3. Clients receive and use the authoritative order; they never generate their own order.
+4. The order remains immutable throughout the active session.
+5. Reconnect reuses the already-selected authoritative order and active sequence index.
+6. Final-exit presentations are not playable or shuffled and are attached to whichever stage is last.
+7. Every playable map provides a `FinalExitAnchor`; the actual final map's anchor controls placement.
+8. CafeWall-style maps use `FinalExit_WallButton`; Grey/open-style maps and Stepping Feet use `FinalExit_Portal`.
+9. Both presentations follow the same Host-authoritative sequence: control interaction opens the portal, and Results begins only after the opened portal is crossed.
 
 Clients must NEVER independently shuffle the stage order.
 
@@ -240,7 +238,7 @@ When duplicating:
 7. Hering Illusion
 8. Poggendorff Illusion
 
-Development sequence may differ from final randomized order.
+The authoritative shuffled sequence determines play order; Map ID numeric values do not.
 
 ---
 

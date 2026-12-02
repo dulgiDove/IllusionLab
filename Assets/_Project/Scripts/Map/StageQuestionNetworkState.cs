@@ -18,15 +18,18 @@ namespace IllusionGame.Map
         public int Answer;
         public float NumericAnswer;
         public bool Submitted;
+        public bool HasAuthoritativeResult;
+        public bool Correct;
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
             serializer.SerializeValue(ref ClientId); serializer.SerializeValue(ref SessionOrder);
             serializer.SerializeValue(ref Name); serializer.SerializeValue(ref Score);
             serializer.SerializeValue(ref StageGain); serializer.SerializeValue(ref Answer); serializer.SerializeValue(ref NumericAnswer); serializer.SerializeValue(ref Submitted);
+            serializer.SerializeValue(ref HasAuthoritativeResult); serializer.SerializeValue(ref Correct);
         }
 
-        public bool Equals(StagePlayerSnapshot other) => ClientId == other.ClientId && SessionOrder == other.SessionOrder && Name.Equals(other.Name) && Score == other.Score && StageGain == other.StageGain && Answer == other.Answer && NumericAnswer.Equals(other.NumericAnswer) && Submitted == other.Submitted;
+        public bool Equals(StagePlayerSnapshot other) => ClientId == other.ClientId && SessionOrder == other.SessionOrder && Name.Equals(other.Name) && Score == other.Score && StageGain == other.StageGain && Answer == other.Answer && NumericAnswer.Equals(other.NumericAnswer) && Submitted == other.Submitted && HasAuthoritativeResult == other.HasAuthoritativeResult && Correct == other.Correct;
     }
 
     public struct SessionStageResultSnapshot : INetworkSerializable, IEquatable<SessionStageResultSnapshot>
@@ -60,7 +63,6 @@ namespace IllusionGame.Map
         public const int EbbinghausRightSurroundingMaximum = 30;
         public const int EbbinghausLeftSurroundingMinimum = 70;
         public const int EbbinghausLeftSurroundingMaximum = 80;
-        public const int VerticalHorizontalTargetLength = 50;
         public const int PoggendorffCorrectSnap = 0;
         public readonly NetworkVariable<double> QuestionDeadlineServerTime = new(0d);
         public readonly NetworkVariable<double> RevealDeadlineServerTime = new(0d);
@@ -70,8 +72,14 @@ namespace IllusionGame.Map
         public readonly NetworkVariable<int> EbbinghausRightCenterSize = new(0);
         public readonly NetworkVariable<int> EbbinghausRightSurroundingSize = new(0);
         public readonly NetworkVariable<int> EbbinghausLeftSurroundingSize = new(0);
+        public readonly NetworkVariable<int> VerticalHorizontalTargetLength = new(0);
         public NetworkList<StagePlayerSnapshot> Players { get; private set; }
         public NetworkList<SessionStageResultSnapshot> StageResults { get; private set; }
+
+        [Header("Local stage presentation")]
+        [SerializeField] private AudioClip questionStartClip;
+        [SerializeField] private AudioClip revealStartClip;
+        [SerializeField] private AudioClip completedStartClip;
 
         private MapTransitionNetworkState mapState;
         private bool questionResolved;
@@ -89,6 +97,8 @@ namespace IllusionGame.Map
             if (mapState == null) mapState = FindFirstObjectByType<MapTransitionNetworkState>();
             if (GetComponent<StageGameplayUI>() == null) gameObject.AddComponent<StageGameplayUI>();
             if (GetComponent<ResultsUI>() == null) gameObject.AddComponent<ResultsUI>();
+            if (GetComponent<StagePresentationController>() == null)
+                gameObject.AddComponent<StagePresentationController>().Initialize(questionStartClip, revealStartClip, completedStartClip);
         }
 
         private void Update()
@@ -114,7 +124,11 @@ namespace IllusionGame.Map
             ActiveMapSequence.Value = mapSequence;
             if (mapId == MapId.Ebbinghaus)
             {
-                EbbinghausRightCenterSize.Value = UnityEngine.Random.Range(EbbinghausRightCenterMinimum, EbbinghausRightCenterMaximum + 1);
+                var reachableTargetCount = EbbinghausExperiment.ReachableValueCountInRange(
+                    EbbinghausRightCenterMinimum, EbbinghausRightCenterMaximum);
+                EbbinghausRightCenterSize.Value = EbbinghausExperiment.ReachableValueAtIndex(
+                    EbbinghausRightCenterMinimum, EbbinghausRightCenterMaximum,
+                    UnityEngine.Random.Range(0, reachableTargetCount));
                 EbbinghausRightSurroundingSize.Value = UnityEngine.Random.Range(EbbinghausRightSurroundingMinimum, EbbinghausRightSurroundingMaximum + 1);
                 EbbinghausLeftSurroundingSize.Value = UnityEngine.Random.Range(EbbinghausLeftSurroundingMinimum, EbbinghausLeftSurroundingMaximum + 1);
             }
@@ -123,6 +137,18 @@ namespace IllusionGame.Map
                 EbbinghausRightCenterSize.Value = 0;
                 EbbinghausRightSurroundingSize.Value = 0;
                 EbbinghausLeftSurroundingSize.Value = 0;
+            }
+            if (mapId == MapId.VerticalHorizontal)
+            {
+                var reachableTargetCount = VerticalHorizontalExperiment.ReachableValueCountInRange(
+                    VerticalHorizontalExperiment.TargetMinimum, VerticalHorizontalExperiment.TargetMaximum);
+                VerticalHorizontalTargetLength.Value = VerticalHorizontalExperiment.ReachableValueAtIndex(
+                    VerticalHorizontalExperiment.TargetMinimum, VerticalHorizontalExperiment.TargetMaximum,
+                    UnityEngine.Random.Range(0, reachableTargetCount));
+            }
+            else
+            {
+                VerticalHorizontalTargetLength.Value = 0;
             }
             CorrectAnswer.Value = data.interactionType == StageInteractionType.SizeAdjustment
                 ? GetAuthoritativeSizeTarget(mapId)
@@ -166,7 +192,7 @@ namespace IllusionGame.Map
 
         public int GetAuthoritativeSizeTarget(MapId mapId) => mapId == MapId.Ebbinghaus
             ? EbbinghausRightCenterSize.Value
-            : mapId == MapId.VerticalHorizontal ? VerticalHorizontalTargetLength
+            : mapId == MapId.VerticalHorizontal ? VerticalHorizontalTargetLength.Value
             : mapId == MapId.Poggendorff ? PoggendorffCorrectSnap : 0;
 
 [Rpc(SendTo.Server)]
@@ -244,9 +270,9 @@ namespace IllusionGame.Map
                 result.numericAnswer = session.currentNumericAnswer;
                 result.resultType = (int)(!submitted ? StageResultType.NoAnswer : !stageData.scored ? StageResultType.Perception : correct ? StageResultType.Correct : StageResultType.Incorrect);
             }
-            RebuildSnapshots();
             RevealDeadlineServerTime.Value = NetworkManager.ServerTime.Time + RevealDurationSeconds;
             mapState.ServerSetStageState(StageState.Reveal);
+            RebuildSnapshots();
             Debug.Log($"[M4] Question resolved sequence={ActiveMapSequence.Value} revealDeadline={RevealDeadlineServerTime.Value:F3}.");
         }
 
@@ -254,9 +280,19 @@ namespace IllusionGame.Map
         {
             Players.Clear();
             if (NetworkSessionManager.Instance == null) return;
+            var exposeAnswers = mapState != null &&
+                (mapState.CurrentStageState.Value == StageState.Reveal || mapState.CurrentStageState.Value == StageState.Completed);
             foreach (var data in NetworkSessionManager.Instance.SessionPlayers.Values.OrderBy(x => x.sessionOrder))
+            {
+                var result = data.stageResults.FirstOrDefault(x => x.mapSequence == ActiveMapSequence.Value);
                 Players.Add(new StagePlayerSnapshot { ClientId = data.clientId, SessionOrder = data.sessionOrder, Name = data.playerName,
-                    Score = data.score, StageGain = data.stageScoreGain, Answer = data.currentAnswer, NumericAnswer = data.currentNumericAnswer, Submitted = data.hasSubmittedAnswer && data.submittedMapSequence == ActiveMapSequence.Value });
+                    Score = data.score, StageGain = data.stageScoreGain,
+                    Answer = exposeAnswers ? data.currentAnswer : -1,
+                    NumericAnswer = exposeAnswers ? data.currentNumericAnswer : 0f,
+                    Submitted = data.hasSubmittedAnswer && data.submittedMapSequence == ActiveMapSequence.Value,
+                    HasAuthoritativeResult = exposeAnswers && result != null,
+                    Correct = exposeAnswers && result != null && result.correct });
+            }
         }
 
         public void ServerFreezeResults()

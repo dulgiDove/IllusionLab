@@ -5,11 +5,13 @@ namespace IllusionGame.Map
 {
     public sealed class VerticalHorizontalExperiment : MonoBehaviour, IDiscreteAdjustmentExperiment
     {
-        public const int MinimumLength = 20;
-        public const int MaximumLength = 70;
-        public const int StartingLength = 20;
-        public const int TargetLength = 50;
-        public const float MetersPerLengthUnit = 0.03f;
+        public const int MinimumLength = 70;
+        public const int MaximumLength = 130;
+        public const int StartingLength = 70;
+        public const int AdjustmentStep = 3;
+        public const int TargetMinimum = 100;
+        public const int TargetMaximum = 130;
+        public const float MetersPerLengthUnit = 0.013f;
         public const float LineThickness = 0.06f;
         public const float RevealDuration = 1.25f;
 
@@ -19,6 +21,7 @@ namespace IllusionGame.Map
 
         private MapTransitionNetworkState maps;
         private StageQuestionNetworkState questions;
+        private StagePresentationController presentation;
         private Mesh runtimeQuadMesh;
 
         private Vector3 junctionLocalPosition;
@@ -37,6 +40,34 @@ namespace IllusionGame.Map
 
         public static float LengthToMeters(int value)
             => Mathf.Max(1, value) * MetersPerLengthUnit;
+
+        public static bool IsReachableFromStart(int value) =>
+            value >= MinimumLength && value <= MaximumLength &&
+            (value - StartingLength) % AdjustmentStep == 0;
+
+        public static int FirstReachableValueInRange(int minimum)
+        {
+            var offset = Mathf.Max(0, minimum - StartingLength);
+            return StartingLength + Mathf.CeilToInt(offset / (float)AdjustmentStep) * AdjustmentStep;
+        }
+
+        public static int ReachableValueCountInRange(int minimum, int maximum)
+        {
+            var first = FirstReachableValueInRange(minimum);
+            return first > maximum ? 0 : (maximum - first) / AdjustmentStep + 1;
+        }
+
+        public static int ReachableValueAtIndex(int minimum, int maximum, int index)
+        {
+            var count = ReachableValueCountInRange(minimum, maximum);
+            if (count == 0) throw new System.ArgumentException("The requested range contains no reachable VerticalHorizontal values.");
+            if (index < 0 || index >= count) throw new System.ArgumentOutOfRangeException(nameof(index));
+            return FirstReachableValueInRange(minimum) + index * AdjustmentStep;
+        }
+
+        public static int StepValue(int current, int direction) =>
+            Mathf.Clamp(current + Mathf.Clamp(direction, -1, 1) * AdjustmentStep,
+                MinimumLength, MaximumLength);
 
         // Bottom endpoint is fixed at the horizontal-line center.
         // The vertical line grows upward as its length increases.
@@ -71,6 +102,7 @@ namespace IllusionGame.Map
         {
             maps = FindFirstObjectByType<MapTransitionNetworkState>();
             questions = FindFirstObjectByType<StageQuestionNetworkState>();
+            presentation = FindFirstObjectByType<StagePresentationController>();
         }
 
         private void Update()
@@ -89,13 +121,13 @@ namespace IllusionGame.Map
                 SetLocalValue(StartingLength);
             }
 
-            var reveal =
-                maps.CurrentStageState.Value == StageState.Reveal ||
-                maps.CurrentStageState.Value == StageState.Completed;
+            var state = maps.CurrentStageState.Value;
+            var reveal = presentation != null
+                ? presentation.ShouldShowRevealVisuals(state)
+                : state == StageState.Reveal || state == StageState.Completed;
 
             if (!reveal)
             {
-                revealStarted = false;
                 ApplyHorizontalQuestionPose();
                 return;
             }
@@ -108,8 +140,10 @@ namespace IllusionGame.Map
                 revealStartedAt = Time.unscaledTime;
             }
 
-            var t = Mathf.Clamp01(
-                (Time.unscaledTime - revealStartedAt) / RevealDuration);
+            var elapsed = presentation != null
+                ? presentation.RevealVisualElapsedSeconds(state)
+                : Time.unscaledTime - revealStartedAt;
+            var t = Mathf.Clamp01(elapsed / RevealDuration);
 
             AnimateReferenceToComparison(t);
         }
@@ -180,7 +214,7 @@ namespace IllusionGame.Map
 
             horizontalLine.localScale =
                 new Vector3(
-                    LengthToMeters(TargetLength),
+                    LengthToMeters(GetAuthoritativeTargetLength()),
                     LineThickness,
                     1f);
         }
@@ -191,7 +225,7 @@ namespace IllusionGame.Map
                 return;
 
             var targetLength =
-                LengthToMeters(TargetLength);
+                LengthToMeters(GetAuthoritativeTargetLength());
 
             // After rotating the horizontal line vertically,
             // place its bottom endpoint at the same height as
@@ -226,6 +260,11 @@ namespace IllusionGame.Map
                     LineThickness,
                     1f);
         }
+
+        private int GetAuthoritativeTargetLength() =>
+            questions != null && questions.VerticalHorizontalTargetLength.Value > 0
+                ? questions.VerticalHorizontalTargetLength.Value
+                : TargetMinimum;
 
         private void EnsureVisibleMesh(Transform target)
         {

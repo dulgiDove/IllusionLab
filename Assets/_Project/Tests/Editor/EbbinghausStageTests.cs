@@ -30,12 +30,48 @@ namespace IllusionGame.Tests.EditMode
         [Test]
         public void AuthoritativeConfigurationRangesMatchTheStageSpecification()
         {
+            Assert.That(EbbinghausExperiment.MinimumCenterSize, Is.EqualTo(10));
+            Assert.That(EbbinghausExperiment.MaximumCenterSize, Is.EqualTo(60));
+            Assert.That(EbbinghausExperiment.AdjustmentStep, Is.EqualTo(3));
             Assert.That(StageQuestionNetworkState.EbbinghausRightCenterMinimum, Is.EqualTo(40));
             Assert.That(StageQuestionNetworkState.EbbinghausRightCenterMaximum, Is.EqualTo(60));
             Assert.That(StageQuestionNetworkState.EbbinghausRightSurroundingMinimum, Is.EqualTo(20));
             Assert.That(StageQuestionNetworkState.EbbinghausRightSurroundingMaximum, Is.EqualTo(30));
             Assert.That(StageQuestionNetworkState.EbbinghausLeftSurroundingMinimum, Is.EqualTo(70));
             Assert.That(StageQuestionNetworkState.EbbinghausLeftSurroundingMaximum, Is.EqualTo(80));
+        }
+
+        [Test]
+        public void ReachableTargetsAreDerivedFromStartStepAndTargetRange()
+        {
+            var minimum = StageQuestionNetworkState.EbbinghausRightCenterMinimum;
+            var maximum = StageQuestionNetworkState.EbbinghausRightCenterMaximum;
+            var count = EbbinghausExperiment.ReachableValueCountInRange(minimum, maximum);
+            var values = new int[count];
+            for (var i = 0; i < count; i++)
+                values[i] = EbbinghausExperiment.ReachableValueAtIndex(minimum, maximum, i);
+
+            Assert.That(values, Is.EqualTo(new[] { 40, 43, 46, 49, 52, 55, 58 }));
+            foreach (var value in values)
+                Assert.That(EbbinghausExperiment.IsReachableFromStart(value), Is.True);
+        }
+
+        [Test]
+        public void OneAdjustmentInputChangesByThreeAndClampsToReachableBounds()
+        {
+            Assert.That(EbbinghausExperiment.StepValue(10, 1), Is.EqualTo(13));
+            Assert.That(EbbinghausExperiment.StepValue(49, -1), Is.EqualTo(46));
+            Assert.That(EbbinghausExperiment.StepValue(55, 1), Is.EqualTo(58));
+            Assert.That(EbbinghausExperiment.StepValue(58, 1), Is.EqualTo(58));
+            Assert.That(EbbinghausExperiment.StepValue(10, -1), Is.EqualTo(10));
+        }
+
+        [Test]
+        public void ExactScoringRejectsOneAdjustmentStepAway()
+        {
+            Assert.That(StageQuestionNetworkState.IsExactSizeMatch(49, 49), Is.True);
+            Assert.That(StageQuestionNetworkState.IsExactSizeMatch(46, 49), Is.False);
+            Assert.That(StageQuestionNetworkState.IsExactSizeMatch(52, 49), Is.False);
         }
 
         [Test]
@@ -60,20 +96,13 @@ namespace IllusionGame.Tests.EditMode
         }
 
         [Test]
-        public void RegistryKeepsCompletedStagesInFixedOrderAndSteppingFeetLast()
+        public void RegistryContainsExactlyEightPlayableStages()
         {
             var registry = AssetDatabase.LoadAssetAtPath<MapRegistry>(RegistryPath);
             Assert.That(registry, Is.Not.Null);
             Assert.That(registry.SequenceCount, Is.EqualTo(8));
-            Assert.That(registry.GetMapAtSequence(0), Is.EqualTo(MapId.GreyStrawberries));
-            Assert.That(registry.GetMapAtSequence(1), Is.EqualTo(MapId.CafeWall));
-            Assert.That(registry.GetMapAtSequence(2), Is.EqualTo(MapId.Ebbinghaus));
-            Assert.That(registry.GetMapAtSequence(3), Is.EqualTo(MapId.VerticalHorizontal));
-            Assert.That(registry.GetMapAtSequence(4), Is.EqualTo(MapId.Hering));
-            Assert.That(registry.GetMapAtSequence(5), Is.EqualTo(MapId.Poggendorff));
-            Assert.That(registry.GetMapAtSequence(6), Is.EqualTo(MapId.ShepardTables));
-            Assert.That(registry.GetMapAtSequence(7), Is.EqualTo(MapId.SteppingFeet));
-            Assert.That(registry.IsFinalSequence(7), Is.True);
+            var ids = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(System.Linq.Enumerable.Range(0, registry.SequenceCount), registry.GetMapAtSequence));
+            Assert.That(MapRegistry.IsCompletePlayableSet(ids), Is.True);
         }
 
         private static void AssertModule(Transform module, string centerName)

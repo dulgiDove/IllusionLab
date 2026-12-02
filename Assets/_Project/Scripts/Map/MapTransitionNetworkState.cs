@@ -13,6 +13,8 @@ namespace IllusionGame.Map
         [SerializeField] private MapRegistry registry;
         [SerializeField] private NetworkDoorView lobbyDoor;
         [SerializeField] private Transform lobbyConnectionPoint;
+        [SerializeField] private GameObject finalExitPortalPrefab;
+        [SerializeField] private GameObject finalExitWallButtonPrefab;
 
         public readonly NetworkVariable<int> CurrentMapId = new((int)MapId.None);
         public readonly NetworkVariable<int> PreviousMapId = new((int)MapId.None);
@@ -24,22 +26,29 @@ namespace IllusionGame.Map
         public readonly NetworkVariable<GamePhase> Phase = new(GamePhase.Playing);
         public readonly NetworkVariable<bool> EndGameExitOpen = new(false);
         public NetworkList<ulong> EnteredClientIds { get; private set; }
+        public NetworkList<int> AuthoritativeMapOrder { get; private set; }
 
         private readonly Dictionary<MapId, MapModule> spawnedModules = new();
         private Transform rearSealRoot;
         private GameObject activeRearSeal;
+        private FinalExitModule spawnedFinalExitModule;
         private bool transitionInProgress;
         private bool previousMapCleanupPending;
         private bool returnInProgress;
         public GameObject ActiveRearSeal => activeRearSeal;
 
-        private void Awake() => EnteredClientIds = new NetworkList<ulong>();
+        private void Awake()
+        {
+            EnteredClientIds = new NetworkList<ulong>();
+            AuthoritativeMapOrder = new NetworkList<int>();
+        }
 
         public override void OnNetworkSpawn()
         {
             CurrentMapId.OnValueChanged += OnMapStateChanged;
             PreviousMapId.OnValueChanged += OnPreviousMapChanged;
             CurrentMapSequence.OnValueChanged += OnSequenceChanged;
+            AuthoritativeMapOrder.OnListChanged += OnAuthoritativeOrderChanged;
             lobbyDoor?.Bind(this, MapId.None);
             SyncLocalMaps();
         }
@@ -49,9 +58,11 @@ namespace IllusionGame.Map
             CurrentMapId.OnValueChanged -= OnMapStateChanged;
             PreviousMapId.OnValueChanged -= OnPreviousMapChanged;
             CurrentMapSequence.OnValueChanged -= OnSequenceChanged;
+            AuthoritativeMapOrder.OnListChanged -= OnAuthoritativeOrderChanged;
             foreach (var module in spawnedModules.Values) if (module != null) Destroy(module.gameObject);
             spawnedModules.Clear();
             if (activeRearSeal != null) Destroy(activeRearSeal);
+            if (spawnedFinalExitModule != null) Destroy(spawnedFinalExitModule.gameObject);
             if (rearSealRoot != null) Destroy(rearSealRoot.gameObject);
         }
 
@@ -64,11 +75,43 @@ namespace IllusionGame.Map
         public void ServerStartFirstMap()
         {
             if (!IsServer || CurrentMapId.Value != (int)MapId.None || transitionInProgress) return;
+            if (AuthoritativeMapOrder.Count == 0) ServerGenerateAuthoritativeMapOrder();
+            if (AuthoritativeMapOrder.Count != registry.SequenceCount)
+            {
+                Debug.LogError($"[MAPORDER] Cannot start: authoritative count={AuthoritativeMapOrder.Count}, registry count={registry.SequenceCount}.");
+                return;
+            }
             Phase.Value = GamePhase.Playing;
-            BeginTransition(registry.GetMapAtSequence(0), MapId.None, 0);
+            BeginTransition(GetMapIdForSequence(0), MapId.None, 0);
         }
 
-        public bool IsFinalSequence(int sequence) => registry != null && registry.IsFinalSequence(sequence);
+        public bool IsFinalSequence(int sequence) => sequence >= 0 && AuthoritativeMapOrder != null && sequence == AuthoritativeMapOrder.Count - 1;
+
+        private void ServerGenerateAuthoritativeMapOrder()
+        {
+            if (!IsServer || AuthoritativeMapOrder.Count != 0 || registry == null) return;
+            var playable = registry.GetPlayableMapIds();
+            var shuffled = CreateShuffledOrder(playable, new System.Random());
+            if (!MapRegistry.IsCompletePlayableSet(shuffled))
+            {
+                Debug.LogError($"[MAPORDER] Registry must provide the exact 8-stage playable set; count={shuffled.Count}, unique={shuffled.Distinct().Count()}.");
+                return;
+            }
+            foreach (var mapId in shuffled) AuthoritativeMapOrder.Add((int)mapId);
+            Debug.Log($"[MAPORDER] Generated stage order: {string.Join(" -> ", shuffled)}");
+        }
+
+        public static IReadOnlyList<MapId> CreateShuffledOrder(IReadOnlyList<MapId> source, System.Random random)
+        {
+            var result = source == null ? new List<MapId>() : new List<MapId>(source);
+            random ??= new System.Random();
+            for (var index = result.Count - 1; index > 0; index--)
+            {
+                var swapIndex = random.Next(index + 1);
+                (result[index], result[swapIndex]) = (result[swapIndex], result[index]);
+            }
+            return result;
+        }
 
         public void RequestNextStage(MapId sourceMapId)
         {
@@ -82,7 +125,7 @@ namespace IllusionGame.Map
             if (rpcParams.Receive.SenderClientId != NetworkManager.ServerClientId || transitionInProgress || Phase.Value != GamePhase.Playing) return;
             if (requestedSourceMapId != CurrentMapId.Value || CurrentStageState.Value != StageState.Completed) return;
             if (IsFinalSequence(CurrentMapSequence.Value)) return;
-            var next = registry.GetMapAtSequence(CurrentMapSequence.Value + 1);
+            var next = GetMapIdForSequence(CurrentMapSequence.Value + 1);
             if (next == MapId.None) return;
             BeginTransition(next, (MapId)CurrentMapId.Value, CurrentMapSequence.Value + 1);
         }
@@ -105,6 +148,11 @@ namespace IllusionGame.Map
         {
             if (!IsServer || clientId != NetworkManager.ServerClientId || Phase.Value != GamePhase.Playing || !EndGameExitOpen.Value) return;
             if ((int)sourceMapId != CurrentMapId.Value || CurrentStageState.Value != StageState.Completed || !IsFinalSequence(CurrentMapSequence.Value)) return;
+            EnterResults();
+        }
+
+        private void EnterResults()
+        {
             Phase.Value = GamePhase.Results;
             EndGameExitOpen.Value = false;
             transitionInProgress = false;
@@ -278,6 +326,7 @@ namespace IllusionGame.Map
             SyncLocalMaps();
         }
         private void OnSequenceChanged(int previous, int current) => SyncLocalMaps();
+        private void OnAuthoritativeOrderChanged(NetworkListEvent<int> changeEvent) => SyncLocalMaps();
 
         private void PreserveClosedRearSeal(MapId previousMapId)
         {
@@ -324,9 +373,51 @@ namespace IllusionGame.Map
                 if (pair.Key != current && pair.Key != previous) { if (pair.Value != null) Destroy(pair.Value.gameObject); spawnedModules.Remove(pair.Key); }
             if (previous != MapId.None) EnsureMap(previous, sequence - 1);
             EnsureMap(current, sequence);
+            SyncFinalExitModule(current, sequence);
         }
 
-        private MapId GetMapIdForSequence(int sequence) => registry == null ? MapId.None : registry.GetMapAtSequence(sequence);
+        private void SyncFinalExitModule(MapId current, int sequence)
+        {
+            var shouldExist = current != MapId.None && IsFinalSequence(sequence);
+            if (!shouldExist)
+            {
+                if (spawnedFinalExitModule != null) Destroy(spawnedFinalExitModule.gameObject);
+                spawnedFinalExitModule = null;
+                return;
+            }
+
+            var finalMap = spawnedModules.GetValueOrDefault(current);
+            if (finalMap == null || finalMap.FinalExitAnchor == null) return;
+            var expectedPrefab = finalMap.FinalExitPresentation == FinalExitPresentationType.WallButton
+                ? finalExitWallButtonPrefab
+                : finalExitPortalPrefab;
+            if (expectedPrefab == null) return;
+            if (spawnedFinalExitModule != null && spawnedFinalExitModule.name != expectedPrefab.name + " [Runtime]")
+            {
+                Destroy(spawnedFinalExitModule.gameObject);
+                spawnedFinalExitModule = null;
+            }
+            if (spawnedFinalExitModule == null)
+            {
+                var instance = Instantiate(expectedPrefab, finalMap.FinalExitAnchor.position, finalMap.FinalExitAnchor.rotation);
+                instance.name = expectedPrefab.name + " [Runtime]";
+                spawnedFinalExitModule = instance.GetComponent<FinalExitModule>();
+                if (spawnedFinalExitModule == null)
+                {
+                    Debug.LogError("[M5] Final exit presentation prefab is missing FinalExitModule.");
+                    Destroy(instance);
+                    spawnedFinalExitModule = null;
+                    return;
+                }
+            }
+
+            spawnedFinalExitModule.transform.SetPositionAndRotation(finalMap.FinalExitAnchor.position, finalMap.FinalExitAnchor.rotation);
+            spawnedFinalExitModule.Bind(this, current);
+        }
+
+        public MapId GetMapIdForSequence(int sequence) => AuthoritativeMapOrder != null && sequence >= 0 && sequence < AuthoritativeMapOrder.Count
+            ? (MapId)AuthoritativeMapOrder[sequence]
+            : MapId.None;
 
         private void EnsureMap(MapId id, int sequence)
         {

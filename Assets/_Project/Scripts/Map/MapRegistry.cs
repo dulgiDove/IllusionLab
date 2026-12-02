@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace IllusionGame.Map
@@ -7,6 +8,18 @@ namespace IllusionGame.Map
     [CreateAssetMenu(menuName = "Illusion Game/Map Registry", fileName = "MapRegistry")]
     public sealed class MapRegistry : ScriptableObject
     {
+        private static readonly HashSet<MapId> RequiredPlayableMapIds = new()
+        {
+            MapId.GreyStrawberries,
+            MapId.CafeWall,
+            MapId.Ebbinghaus,
+            MapId.VerticalHorizontal,
+            MapId.Hering,
+            MapId.Poggendorff,
+            MapId.ShepardTables,
+            MapId.SteppingFeet
+        };
+
         [Serializable]
         public struct Entry
         {
@@ -29,6 +42,18 @@ namespace IllusionGame.Map
         }
 
         public int SequenceCount => entries?.Length ?? 0;
+
+        public MapId[] GetPlayableMapIds() => entries == null
+            ? Array.Empty<MapId>()
+            : entries.Where(entry => entry.mapId != MapId.None && entry.prefab != null).Select(entry => entry.mapId).ToArray();
+
+        public static bool IsCompletePlayableSet(IEnumerable<MapId> mapIds)
+        {
+            if (mapIds == null) return false;
+            var values = mapIds.ToArray();
+            return values.Length == RequiredPlayableMapIds.Count && values.Distinct().Count() == RequiredPlayableMapIds.Count &&
+                   RequiredPlayableMapIds.SetEquals(values);
+        }
 
         public MapId GetMapAtSequence(int sequence)
         {

@@ -11,7 +11,9 @@ namespace IllusionGame.Map
         [SerializeField] private Material revealMaterial;
         [SerializeField] private GameObject comparisonPanel;
         private MapTransitionNetworkState maps;
+        private StagePresentationController presentation;
         private StageState? appliedState;
+        private bool? appliedReveal;
 
         private void Awake()
         {
@@ -24,22 +26,30 @@ namespace IllusionGame.Map
             ApplyState(StageState.Entering);
         }
 
-        private void Start() => maps = FindFirstObjectByType<MapTransitionNetworkState>();
+        private void Start()
+        {
+            maps = FindFirstObjectByType<MapTransitionNetworkState>();
+            presentation = FindFirstObjectByType<StagePresentationController>();
+        }
 
         private void Update()
         {
             var state = maps == null ? StageState.Entering : maps.CurrentStageState.Value;
-            ApplyState(state);
+            var reveal = presentation != null
+                ? presentation.ShouldShowRevealVisuals(state)
+                : state == StageState.Reveal || state == StageState.Completed;
+            ApplyState(state, reveal);
         }
 
-        private void ApplyState(StageState state)
+        private void ApplyState(StageState state, bool timedReveal = false)
         {
-            if (appliedState == state)
+            if (appliedState == state && appliedReveal == timedReveal)
                 return;
 
             appliedState = state;
+            appliedReveal = timedReveal;
             var entering = state == StageState.Entering;
-            var showReveal = state == StageState.Reveal || state == StageState.Completed;
+            var showReveal = timedReveal || state == StageState.Completed;
 
             if (standbyScreen != null) standbyScreen.SetActive(entering);
             if (imageScreen != null) imageScreen.SetActive(!entering);

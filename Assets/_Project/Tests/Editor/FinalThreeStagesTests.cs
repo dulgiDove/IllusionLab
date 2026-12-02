@@ -77,12 +77,11 @@ namespace IllusionGame.Tests.Editor
         }
 
         [Test]
-        public void Registry_HasEightFixedStagesAndSteppingFeetLast()
+        public void Registry_HasExactlyEightPlayableStages()
         {
             var registry = AssetDatabase.LoadAssetAtPath<MapRegistry>("Assets/_Project/Data/MapRegistry.asset");
             var ids = Enumerable.Range(0, registry.SequenceCount).Select(registry.GetMapAtSequence).ToArray();
-            CollectionAssert.AreEqual(new[] { MapId.GreyStrawberries, MapId.CafeWall, MapId.Ebbinghaus, MapId.VerticalHorizontal, MapId.Hering, MapId.Poggendorff, MapId.ShepardTables, MapId.SteppingFeet }, ids);
-            Assert.That(registry.IsFinalSequence(7), Is.True);
+            Assert.That(MapRegistry.IsCompletePlayableSet(ids), Is.True);
         }
 
         private static void WithPrefab(string path, System.Action<GameObject> assertion)

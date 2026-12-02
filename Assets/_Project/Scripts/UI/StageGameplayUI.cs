@@ -17,6 +17,7 @@ namespace IllusionGame.UI
         private MapTransitionNetworkState maps;
         private GameObject canvasRoot, compactBar, questionPanel, revealPanel, rankingPanel;
         private TMP_Text compactText, heading, question, timer, status, reveal, ranking;
+        private TMP_Text adjustmentDecreaseLabel, adjustmentSubmitLabel, adjustmentIncreaseLabel;
         private Button[] answerButtons;
         private TMP_Text[] answerLabels;
         private Button[] paletteButtons;
@@ -26,9 +27,11 @@ namespace IllusionGame.UI
         private float localAngle = 3.5f;
         private int localSize;
         private int collectionUpdatedSequence = -1;
+        private int collectionDiscoveredSequence = -1;
         private int displayedQuestionSequence = -1;
         private StageState previousStageState = StageState.Entering;
         private bool expanded;
+        private StagePresentationController presentation;
 
         public bool IsExpanded => expanded;
         public bool IsCompactVisible => compactBar != null && compactBar.activeSelf;
@@ -38,6 +41,7 @@ namespace IllusionGame.UI
         {
             questions = GetComponent<StageQuestionNetworkState>();
             maps = GetComponent<MapTransitionNetworkState>();
+            presentation = GetComponent<StagePresentationController>();
             Build();
             HideAllAndReleaseBlocker();
         }
@@ -93,7 +97,7 @@ namespace IllusionGame.UI
             var now = NetworkManager.Singleton.ServerTime.Time;
             UpdateRanking(snapshots);
             UpdateQuestion(state, data, local, questions.QuestionDeadlineServerTime.Value - now);
-            UpdateReveal(state, data, local, questions.RevealDeadlineServerTime.Value - now);
+            UpdateReveal(state, data, local, snapshots, questions.RevealDeadlineServerTime.Value - now);
             UpdateCollection(state, data, local);
         }
 
@@ -114,28 +118,38 @@ private void UpdateQuestion(StageState state, StageQuestionData data, StagePlaye
             var seconds = Mathf.Max(0, (float)remaining);
             var isCafeWall = data.stageId == "cafe-wall";
             var adjustmentPhase = !isCafeWall || CafeWallExperiment.IsAdjustmentPhase(remaining);
-            var phaseLabel = isCafeWall ? adjustmentPhase ? "ADJUST" : "OBSERVE" : string.Empty;
+            var phaseLabel = isCafeWall ? adjustmentPhase ? "조절" : "관찰" : string.Empty;
             compactText.text = local.Submitted
-                ? $"Stage {questions.ActiveMapSequence.Value + 1} · {data.stageName}  |  Submitted ✓  |  {seconds:0}s"
-                : $"Stage {questions.ActiveMapSequence.Value + 1} · {data.stageName}{(isCafeWall ? $" · {phaseLabel}" : string.Empty)}  |  {seconds:0}s  |  [Q] Open";
-            heading.text = $"STAGE {questions.ActiveMapSequence.Value + 1}  ·  {data.stageName}";
+                ? $"스테이지 {questions.ActiveMapSequence.Value + 1} · {data.stageName}  |  제출 완료  |  남은 시간 {seconds:0.0}초"
+                : $"스테이지 {questions.ActiveMapSequence.Value + 1} · {data.stageName}{(isCafeWall ? $" · {phaseLabel}" : string.Empty)}  |  남은 시간 {seconds:0.0}초  |  [Q] 열기";
+            heading.text = $"스테이지 {questions.ActiveMapSequence.Value + 1} · {data.stageName}";
             question.text = isCafeWall
                 ? adjustmentPhase ? "기억한 2번째 선의 기울기를 재현하세요." : "위에서 2번째 선의 기울기를 기억하세요."
                 : data.question;
-            timer.text = $"QUESTION  {seconds:0.0}s";
+            timer.text = $"남은 시간 {seconds:0.0}초";
             choiceRoot.SetActive(data.interactionType == StageInteractionType.Choice);
             paletteRoot.SetActive(data.interactionType == StageInteractionType.Palette);
             angleRoot.SetActive(data.interactionType == StageInteractionType.AngleAdjustment && adjustmentPhase);
             sizeRoot.SetActive(data.interactionType == StageInteractionType.SizeAdjustment);
-            status.text = local.Submitted
-                ? SubmittedLabel(data, local)
-                : isCafeWall && !adjustmentPhase
+            var isPoggendorff = data.stageId == "poggendorff";
+            adjustmentDecreaseLabel.text = isPoggendorff ? "내리기" : "줄이기";
+            adjustmentSubmitLabel.text = isPoggendorff ? "제출" : "제출 [E]";
+            adjustmentIncreaseLabel.text = isPoggendorff ? "올리기" : "늘리기";
+            status.text = isCafeWall && !adjustmentPhase
                     ? "관찰 단계 · 조절과 제출은 15초 후 활성화됩니다."
                     : data.interactionType == StageInteractionType.AngleAdjustment
-                        ? "A / ← and D / → adjust · E submits"
+                        ? "A / ←, D / →로 조절 · E로 제출"
                         : data.interactionType == StageInteractionType.SizeAdjustment
-                            ? "A / ← decreases · D / → increases · E submits"
-                        : "Choose once — selection submits immediately";
+                            ? isPoggendorff
+                                ? "A / ←로 내리기 · D / →로 올리기 · E로 제출"
+                                : "A / ←로 감소 · D / →로 증가 · E로 제출"
+                            : string.Empty;
+            status.gameObject.SetActive(!string.IsNullOrEmpty(status.text));
+            var answerTop = status.gameObject.activeSelf ? .36f : .5f;
+            SetRect(choiceRoot, new Vector2(.03f, .08f), new Vector2(.97f, answerTop));
+            SetRect(paletteRoot, new Vector2(.03f, .08f), new Vector2(.97f, answerTop));
+            SetRect(angleRoot, new Vector2(.03f, .08f), new Vector2(.97f, answerTop));
+            SetRect(sizeRoot, new Vector2(.03f, .08f), new Vector2(.97f, answerTop));
             var choiceCount = Mathf.Clamp(data.choiceCount, 2, answerButtons.Length);
             var choiceLabels = new[] { data.firstLabel, data.equalLabel, data.secondLabel };
             for (var i = 0; i < answerButtons.Length; i++)
@@ -182,31 +196,70 @@ private void UpdateQuestion(StageState state, StageQuestionData data, StagePlaye
             questionPanel.SetActive(expanded);
         }
 
-        private void UpdateReveal(StageState state, StageQuestionData data, StagePlayerSnapshot local, double remaining)
+        private void UpdateReveal(StageState state, StageQuestionData data, StagePlayerSnapshot local,
+            IReadOnlyList<StagePlayerSnapshot> snapshots, double remaining)
         {
-            var visible = state == StageState.Reveal;
+            var visible = state == StageState.Reveal && (presentation == null || !presentation.IsCinematicActive);
             if (revealPanel.activeSelf != visible)
                 Debug.Log($"[M4UI] Reveal panel visible={visible} stage={state}.");
             revealPanel.SetActive(visible);
             if (!visible) return;
-            var correct = data.interactionType == StageInteractionType.AngleAdjustment
-                ? "True horizontal: 0.00°"
-                : data.interactionType == StageInteractionType.SizeAdjustment
-                    ? data.stageId == "poggendorff"
-                        ? "The occluder is removed; the extended true diagonal is compared with your preserved submitted segment."
-                        : data.stageId == "vertical-horizontal"
-                        ? "The reference line has rotated beside your submitted line for a true-length comparison."
-                        : "The two center circles are shown at their true sizes."
-                : data.interactionType == StageInteractionType.Palette
-                    ? data.PaletteLabel(questions.CorrectAnswer.Value)
-                    : data.scored ? data.LabelFor((AnswerType)questions.CorrectAnswer.Value) : "Perception comparison (unscored)";
-            var mine = local.Submitted ? SubmittedLabel(data, local) : "No answer";
+            var correct = CorrectAnswerText(data);
             var isCorrect = IsCorrect(data, local);
-            var outcome = !data.scored ? "PERCEPTION · UNSCORED" : isCorrect ? "CORRECT" : "INCORRECT / NO ANSWER";
-            var peerResults = string.Join("\n", Enumerable.Range(0, questions.Players.Count).Select(i => questions.Players[i]).OrderBy(x => x.SessionOrder)
-                .Select(x => $"{x.Name}: {(x.Submitted ? SubmittedLabel(data, x) : "No answer")}"));
-            var time = $"\nNext stage available in {Mathf.Max(0, (float)remaining):0.0}s";
-            reveal.text = $"{data.completeBanner}\n{correct}\nYour answer: {mine}\n{outcome}  +{local.StageGain}\n\n{peerResults}\n\n{data.explanation}{time}";
+            var outcome = !local.Submitted
+                ? "시간 내에 답하지 못했습니다."
+                : !data.scored
+                    ? "결과를 확인해 보세요."
+                    : isCorrect
+                        ? "정답"
+                        : "오답";
+            var explanation = ExplanationText(data.stageId);
+            var hasLocalLogicalPlayer = snapshots.Any(player => player.ClientId == NetworkManager.Singleton.LocalClientId);
+            var comparison = hasLocalLogicalPlayer
+                ? OtherPlayerComparisonFormatter.Build(data.stageId, data, local.SessionOrder, snapshots, questions.CorrectAnswer.Value)
+                : string.Empty;
+            var seconds = Mathf.Max(0, (float)remaining);
+            var isFinalStage = maps.IsFinalSequence(maps.CurrentMapSequence.Value);
+            var progression = isFinalStage
+                ? seconds > 0f ? $"출구 이용까지 {seconds:0.0}초" : "출구를 이용할 수 있습니다."
+                : seconds > 0f ? $"다음 스테이지까지 {seconds:0.0}초" : "다음 스테이지로 이동할 수 있습니다.";
+            reveal.text = string.IsNullOrEmpty(comparison)
+                ? $"정답: {correct}\n\n{outcome}\n\n{explanation}\n\n{progression}"
+                : $"정답: {correct}\n\n{outcome}\n\n{explanation}\n\n{comparison}\n\n{progression}";
+        }
+
+        private string CorrectAnswerText(StageQuestionData data)
+        {
+            return data.stageId switch
+            {
+                "grey-strawberries" => "회색",
+                "cafe-wall" => "모든 선은 수평입니다.",
+                "ebbinghaus" => "두 가운데 원의 크기는 같습니다.",
+                "vertical-horizontal" => "가로선과 세로선의 길이는 같습니다.",
+                "hering" => "직선",
+                "poggendorff" => "두 선은 하나의 직선으로 이어집니다.",
+                "shepard-tables" => "두 테이블의 상판은 같습니다.",
+                "stepping-feet" => "일정한 속도",
+                _ => data.interactionType == StageInteractionType.Palette
+                    ? data.PaletteLabel(questions.CorrectAnswer.Value)
+                    : data.LabelFor((AnswerType)questions.CorrectAnswer.Value)
+            };
+        }
+
+        private static string ExplanationText(string stageId)
+        {
+            return stageId switch
+            {
+                "grey-strawberries" => "주변의 색과 조명 단서 때문에 뇌가 딸기를 붉은색처럼 보정해 인식합니다.",
+                "cafe-wall" => "엇갈려 배치된 타일 때문에 평행한 선들이 기울어진 것처럼 보입니다.",
+                "ebbinghaus" => "주변 원의 크기에 따라 가운데 원이 상대적으로 더 크거나 작게 느껴집니다.",
+                "vertical-horizontal" => "같은 길이라도 세로 방향의 선을 더 길게 느끼는 경향이 있습니다.",
+                "hering" => "주변으로 퍼지는 방사형 선 때문에 직선이 바깥쪽으로 휘어진 것처럼 보입니다.",
+                "poggendorff" => "가림막 때문에 끊어진 선의 실제 연결 위치를 다르게 인식하게 됩니다.",
+                "shepard-tables" => "방향과 원근감 때문에 같은 상판이 서로 다른 모양과 크기처럼 느껴집니다.",
+                "stepping-feet" => "배경과의 명암 대비가 반복해서 변하면서 멈췄다가 움직이는 것처럼 보입니다.",
+                _ => string.Empty
+            };
         }
 
         private void UpdateRanking(List<StagePlayerSnapshot> snapshots)
@@ -217,16 +270,28 @@ private void UpdateQuestion(StageState state, StageQuestionData data, StagePlaye
 
         private void UpdateCollection(StageState state, StageQuestionData data, StagePlayerSnapshot local)
         {
-            if ((state != StageState.Reveal && state != StageState.Completed) || collectionUpdatedSequence == questions.ActiveMapSequence.Value) return;
-            collectionUpdatedSequence = questions.ActiveMapSequence.Value;
+            if (state != StageState.Question && state != StageState.Reveal && state != StageState.Completed) return;
+            var sequence = questions.ActiveMapSequence.Value;
+            var shouldDiscover = collectionDiscoveredSequence != sequence;
+            var shouldApplyResult = (state == StageState.Reveal || state == StageState.Completed) &&
+                                    collectionUpdatedSequence != sequence && local.HasAuthoritativeResult;
+            if (!shouldDiscover && !shouldApplyResult) return;
             var collection = LocalSaveService.LoadCollection();
-            var record = collection.GetOrCreate(data.stageId);
-            record.played = true;
-            record.unscored = !data.scored;
-            var correct = IsCorrect(data, local);
-            record.correct = record.correct || (data.scored && correct);
+            var mapId = (MapId)maps.CurrentMapId.Value;
+            var record = collection.GetOrCreate(mapId, data.stageId);
+            if (shouldDiscover)
+            {
+                record.discovered = true;
+                collectionDiscoveredSequence = sequence;
+            }
+            if (shouldApplyResult)
+            {
+                record.cleared |= local.Correct;
+                collectionUpdatedSequence = sequence;
+            }
+            record.Normalize(mapId);
             LocalSaveService.SaveCollection(collection);
-            Debug.Log($"[M4] Collection updated stage={data.stageId} played=true correct={record.correct}.");
+            Debug.Log($"[COLLECTION] stage={mapId} discovered={record.discovered} cleared={record.cleared} authoritativeResult={shouldApplyResult}.");
         }
 
         private StagePlayerSnapshot GetLocalSnapshot()
@@ -278,7 +343,12 @@ private void UpdateQuestion(StageState state, StageQuestionData data, StagePlaye
         {
             var minimum = discreteExperiment?.MinimumValue ?? 0;
             var maximum = discreteExperiment?.MaximumValue ?? 0;
-            localSize = Mathf.Clamp(localSize + delta, minimum, maximum);
+            localSize = discreteExperiment switch
+            {
+                EbbinghausExperiment => EbbinghausExperiment.StepValue(localSize, delta),
+                VerticalHorizontalExperiment => VerticalHorizontalExperiment.StepValue(localSize, delta),
+                _ => Mathf.Clamp(localSize + delta, minimum, maximum)
+            };
             discreteExperiment?.SetLocalValue(localSize);
         }
 
@@ -329,17 +399,20 @@ private void UpdateQuestion(StageState state, StageQuestionData data, StagePlaye
                 paletteButtons[i].onClick.AddListener(() => questions.SubmitPalette(index));
             }
             angleRoot = Ui("Angle Adjustment", questionPanel.transform); SetRect(angleRoot, new Vector2(.03f,.08f), new Vector2(.97f,.36f));
-            var left = MakeButton(angleRoot.transform, new Vector2(0f,0f), new Vector2(.28f,1f), "ROTATE LEFT");
-            var submit = MakeButton(angleRoot.transform, new Vector2(.36f,0f), new Vector2(.64f,1f), "SUBMIT [E]");
-            var right = MakeButton(angleRoot.transform, new Vector2(.72f,0f), new Vector2(1f,1f), "ROTATE RIGHT");
+            var left = MakeButton(angleRoot.transform, new Vector2(0f,0f), new Vector2(.28f,1f), "왼쪽으로 회전");
+            var submit = MakeButton(angleRoot.transform, new Vector2(.36f,0f), new Vector2(.64f,1f), "제출 [E]");
+            var right = MakeButton(angleRoot.transform, new Vector2(.72f,0f), new Vector2(1f,1f), "오른쪽으로 회전");
             left.onClick.AddListener(() => { localAngle = Mathf.Max(-8f, localAngle - .25f); cafeExperiment?.SetLocalAngle(localAngle); });
             right.onClick.AddListener(() => { localAngle = Mathf.Min(8f, localAngle + .25f); cafeExperiment?.SetLocalAngle(localAngle); });
             submit.onClick.AddListener(() => questions.SubmitAngle(localAngle));
 
             sizeRoot = Ui("Size Adjustment", questionPanel.transform); SetRect(sizeRoot, new Vector2(.03f,.08f), new Vector2(.97f,.36f));
-            var decrease = MakeButton(sizeRoot.transform, new Vector2(0f,0f), new Vector2(.28f,1f), "SMALLER");
-            var submitSize = MakeButton(sizeRoot.transform, new Vector2(.36f,0f), new Vector2(.64f,1f), "SUBMIT [E]");
-            var increase = MakeButton(sizeRoot.transform, new Vector2(.72f,0f), new Vector2(1f,1f), "LARGER");
+            var decrease = MakeButton(sizeRoot.transform, new Vector2(0f,0f), new Vector2(.28f,1f), "줄이기");
+            var submitSize = MakeButton(sizeRoot.transform, new Vector2(.36f,0f), new Vector2(.64f,1f), "제출 [E]");
+            var increase = MakeButton(sizeRoot.transform, new Vector2(.72f,0f), new Vector2(1f,1f), "늘리기");
+            adjustmentDecreaseLabel = decrease.GetComponentInChildren<TMP_Text>();
+            adjustmentSubmitLabel = submitSize.GetComponentInChildren<TMP_Text>();
+            adjustmentIncreaseLabel = increase.GetComponentInChildren<TMP_Text>();
             decrease.onClick.AddListener(() => AdjustLocalSize(-1));
             increase.onClick.AddListener(() => AdjustLocalSize(1));
             submitSize.onClick.AddListener(() => questions.SubmitSize(localSize));
@@ -347,7 +420,7 @@ private void UpdateQuestion(StageState state, StageQuestionData data, StagePlaye
             revealPanel = Ui("Reveal Panel", canvasRoot.transform, typeof(Image)); SetRect(revealPanel, new Vector2(.12f, .03f), new Vector2(.78f, .35f)); revealPanel.GetComponent<Image>().color = new Color(.035f, .05f, .08f, .94f);
             reveal = Label("Reveal", revealPanel.transform, new Vector2(.04f, .06f), new Vector2(.96f, .94f), 21); reveal.alignment = TextAlignmentOptions.TopLeft;
 
-            rankingPanel = Ui("Ranking Panel", canvasRoot.transform, typeof(Image)); SetRect(rankingPanel, new Vector2(.8f, .36f), new Vector2(.98f, .92f)); rankingPanel.GetComponent<Image>().color = new Color(.035f, .05f, .08f, .9f);
+            rankingPanel = Ui("Ranking Panel", canvasRoot.transform, typeof(Image)); SetRect(rankingPanel, new Vector2(.836f, .584f), new Vector2(.98f, .92f)); rankingPanel.GetComponent<Image>().color = new Color(.035f, .05f, .08f, .9f);
             ranking = Label("Ranking", rankingPanel.transform, new Vector2(.08f, .05f), new Vector2(.92f, .95f), 22, FontStyles.Bold); ranking.alignment = TextAlignmentOptions.TopLeft;
         }
 

@@ -7,6 +7,7 @@ namespace IllusionGame.Map
     {
         public const int MinimumCenterSize = 10;
         public const int MaximumCenterSize = 60;
+        public const int AdjustmentStep = 3;
         public const float MetersPerSizeUnit = 0.025f;
 
         [Header("Centers")]
@@ -21,6 +22,7 @@ namespace IllusionGame.Map
 
         private MapTransitionNetworkState maps;
         private StageQuestionNetworkState questions;
+        private StagePresentationController presentation;
         private Mesh runtimeDiscMesh;
         private int localCenterSize = MinimumCenterSize;
         private int configuredSequence = -1;
@@ -30,6 +32,38 @@ namespace IllusionGame.Map
         public int MaximumValue => MaximumCenterSize;
         public int LocalValue => LocalCenterSize;
         public static float SizeToDiameter(int size) => Mathf.Max(1, size) * MetersPerSizeUnit;
+
+        public static bool IsReachableFromStart(int value) =>
+            value >= MinimumCenterSize && value <= MaximumCenterSize &&
+            (value - MinimumCenterSize) % AdjustmentStep == 0;
+
+        public static int FirstReachableValueInRange(int minimum)
+        {
+            var offset = Mathf.Max(0, minimum - MinimumCenterSize);
+            return MinimumCenterSize + Mathf.CeilToInt(offset / (float)AdjustmentStep) * AdjustmentStep;
+        }
+
+        public static int ReachableValueCountInRange(int minimum, int maximum)
+        {
+            var first = FirstReachableValueInRange(minimum);
+            return first > maximum ? 0 : (maximum - first) / AdjustmentStep + 1;
+        }
+
+        public static int ReachableValueAtIndex(int minimum, int maximum, int index)
+        {
+            var count = ReachableValueCountInRange(minimum, maximum);
+            if (count == 0) throw new System.ArgumentException("The requested range contains no reachable Ebbinghaus values.");
+            if (index < 0 || index >= count) throw new System.ArgumentOutOfRangeException(nameof(index));
+            return FirstReachableValueInRange(minimum) + index * AdjustmentStep;
+        }
+
+        public static int StepValue(int current, int direction)
+        {
+            var lastReachable = MinimumCenterSize +
+                (MaximumCenterSize - MinimumCenterSize) / AdjustmentStep * AdjustmentStep;
+            return Mathf.Clamp(current + Mathf.Clamp(direction, -1, 1) * AdjustmentStep,
+                MinimumCenterSize, lastReachable);
+        }
 
         private void Awake()
         {
@@ -45,6 +79,7 @@ namespace IllusionGame.Map
         {
             maps = FindFirstObjectByType<MapTransitionNetworkState>();
             questions = FindFirstObjectByType<StageQuestionNetworkState>();
+            presentation = FindFirstObjectByType<StagePresentationController>();
         }
 
         private void Update()
@@ -59,7 +94,10 @@ namespace IllusionGame.Map
                 ApplyConfiguration();
             }
 
-            var reveal = maps.CurrentStageState.Value == StageState.Reveal || maps.CurrentStageState.Value == StageState.Completed;
+            var state = maps.CurrentStageState.Value;
+            var reveal = presentation != null
+                ? presentation.ShouldShowRevealVisuals(state)
+                : state == StageState.Reveal || state == StageState.Completed;
             if (reveal && NetworkManager.Singleton != null)
             {
                 for (var i = 0; i < questions.Players.Count; i++)

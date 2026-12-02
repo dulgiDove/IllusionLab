@@ -29,6 +29,7 @@ namespace IllusionGame.Map
         [SerializeField] private TMP_Text speedInformation;
 
         private MapTransitionNetworkState maps;
+        private StagePresentationController presentation;
         private Mesh runtimeGratingMesh;
         private Mesh runtimeYellowMesh;
         private Mesh runtimeBlueMesh;
@@ -52,13 +53,16 @@ namespace IllusionGame.Map
         private void Start()
         {
             maps = FindFirstObjectByType<MapTransitionNetworkState>();
+            presentation = FindFirstObjectByType<StagePresentationController>();
         }
 
         private void Update()
         {
             var state = maps == null ? StageState.Entering : maps.CurrentStageState.Value;
             var moving = state == StageState.Question || state == StageState.Reveal || state == StageState.Completed;
-            var reveal = state == StageState.Reveal || state == StageState.Completed;
+            var reveal = presentation != null
+                ? presentation.ShouldShowRevealVisuals(state)
+                : state == StageState.Reveal || state == StageState.Completed;
             if (radialGrating != null) radialGrating.SetActive(!reveal);
             if (neutralBackground != null) neutralBackground.SetActive(reveal);
             if (synchronizationGuide != null) synchronizationGuide.SetActive(reveal);

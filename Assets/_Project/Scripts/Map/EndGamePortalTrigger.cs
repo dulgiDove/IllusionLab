@@ -12,7 +12,8 @@ namespace IllusionGame.Map
         private void Update() => Apply();
         private void Apply()
         {
-            if (portalVisual != null) portalVisual.SetActive(state != null && state.EndGameExitOpen.Value && state.Phase.Value == GamePhase.Playing);
+            var open = state != null && state.EndGameExitOpen.Value && state.Phase.Value == GamePhase.Playing;
+            if (portalVisual != null) portalVisual.SetActive(open);
         }
         private void OnTriggerEnter(Collider other)
         {
